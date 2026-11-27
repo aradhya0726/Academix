@@ -5,7 +5,7 @@
 
 @section('content')
 @php
-    use Carbon\Carbon;
+
     use Illuminate\Support\Str;
 
     $indexUrl  = route('teacher.attendance.index');
@@ -17,20 +17,62 @@
     $recent = (method_exists($sessions, 'getCollection')
         ? $sessions->getCollection()
         : collect($sessions))->take(8);
-
-    $initials = fn ($name) => collect(preg_split('/\s+/', trim($name)))
-        ->filter()
-        ->take(2)
-        ->map(fn ($w) => Str::upper(Str::substr($w, 0, 1)))
-        ->implode('');
 @endphp
 
 @include('attendance._styles')
 
 <style>
-    .rpt-main { font-weight: 600; line-height: 1.3; }
-    .rpt-meta { display: block; font-size: .8125rem; color: #6b7280; line-height: 1.35; }
-    .rpt-counts { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .rpt-main {
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    .rpt-meta {
+        display: block;
+        font-size: .8125rem;
+        color: #6b7280;
+        line-height: 1.35;
+    }
+
+    .rpt-counts {
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Student profile photo */
+    .att-person {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .att-student-photo {
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        border-radius: 50%;
+        object-fit: cover;
+        object-position: center;
+        background: #f3f4f6;
+        border: 1px solid #e5e7eb;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+    }
+
+    .att-student-photo img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center;
+        display: block;
+    }
+
+    .att-student-photo i {
+        font-size: 1.35rem;
+        color: #9ca3af;
+    }
 
     .att-history-notice {
         display: flex;
@@ -219,6 +261,7 @@
                 <form method="GET" action="{{ $indexUrl }}" class="row g-3 align-items-end">
                     <input type="hidden" name="subject_id" value="{{ $selectedSubject->id }}">
                     <input type="hidden" name="date" value="{{ $date }}">
+
                     <div class="col-md-6">
                         <label class="form-label" for="att-batch-year">Enrollment batch</label>
                         <select id="att-batch-year" name="batch_year" class="form-select" required>
@@ -228,6 +271,7 @@
                             @endforeach
                         </select>
                     </div>
+
                     <div class="col-md-3">
                         <button type="submit" class="btn btn-primary w-100">
                             <i class="bi bi-people me-1"></i> Load this batch
@@ -350,6 +394,7 @@
                                 @foreach($students as $i => $student)
                                     @php
                                         $record = $records->get($student->id);
+                                        $photoUrl = $student->photoUrl();
                                     @endphp
 
                                     <tr>
@@ -357,8 +402,15 @@
 
                                         <td>
                                             <div class="att-person">
-                                                <span class="att-avatar" aria-hidden="true">
-                                                    {{ $initials($student->name) }}
+                                                <span class="att-student-photo"
+                                                      aria-hidden="true">
+                                                    @if($photoUrl)
+                                                        <img src="{{ $photoUrl }}"
+                                                             alt=""
+                                                             loading="lazy">
+                                                    @else
+                                                        <i class="bi bi-person-fill"></i>
+                                                    @endif
                                                 </span>
 
                                                 <div>
@@ -439,6 +491,7 @@
 
                         <input type="hidden" name="attendance_date"
                                value="{{ $date }}">
+
                         <input type="hidden" name="batch_year"
                                value="{{ $selectedBatchYear }}">
 
@@ -517,6 +570,8 @@
                                                 "attendance.{$student->id}.status",
                                                 $record?->status ?? 'present'
                                             );
+
+                                            $photoUrl = $student->photoUrl();
                                         @endphp
 
                                         <tr data-search="{{ Str::lower($student->name.' '.$student->email) }}">
@@ -526,8 +581,15 @@
 
                                             <td>
                                                 <div class="att-person">
-                                                    <span class="att-avatar" aria-hidden="true">
-                                                        {{ $initials($student->name) }}
+                                                    <span class="att-student-photo"
+                                                          aria-hidden="true">
+                                                        @if($photoUrl)
+                                                            <img src="{{ $photoUrl }}"
+                                                                 alt=""
+                                                                 loading="lazy">
+                                                        @else
+                                                            <i class="bi bi-person-fill"></i>
+                                                        @endif
                                                     </span>
 
                                                     <div>

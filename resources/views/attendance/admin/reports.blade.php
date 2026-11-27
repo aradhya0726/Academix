@@ -5,6 +5,10 @@
 
 @section('content')
 @php
+    $filteredExportRoute = $isAdmin
+    ? 'admin.attendance.report-export'
+    : 'teacher.attendance.report-export';
+
     $reportUrl = route(
         $isAdmin ? 'admin.attendance.reports' : 'teacher.attendance.reports'
     );
@@ -356,31 +360,71 @@
                         </div>
 
                         <div class="col-md-6 col-xl-2">
-                            <label class="report-label" for="filter-batch-year">Enrollment batch</label>
-                            <select class="form-select" name="batch_year" id="filter-batch-year">
+                            <label class="report-label" for="filter-batch-year">
+                                Enrollment batch
+                            </label>
+
+                            <select
+                                class="form-select"
+                                name="batch_year"
+                                id="filter-batch-year"
+                            >
                                 <option value="">All batches</option>
+
                                 @foreach($batchYears as $year)
-                                    <option value="{{ $year }}" @selected((string) request('batch_year') === (string) $year)>Batch {{ $year }}</option>
+                                    <option
+                                        value="{{ $year }}"
+                                        @selected((string) request('batch_year') === (string) $year)
+                                    >
+                                        Batch {{ $year }}
+                                    </option>
                                 @endforeach
+
                                 @if($hasUnassignedSessions)
-                                    <option value="unassigned" @selected(request('batch_year') === 'unassigned')>Unassigned / Unknown batch</option>
+                                    <option
+                                        value="unassigned"
+                                        @selected(request('batch_year') === 'unassigned')
+                                    >
+                                        Unassigned / Unknown batch
+                                    </option>
                                 @endif
                             </select>
                         </div>
 
                     @else
+
                         <div class="col-md-6 col-xl-3">
-                            <label class="report-label" for="filter-batch-year">Enrollment batch</label>
-                            <select class="form-select" name="batch_year" id="filter-batch-year">
+                            <label class="report-label" for="filter-batch-year">
+                                Enrollment batch
+                            </label>
+
+                            <select
+                                class="form-select"
+                                name="batch_year"
+                                id="filter-batch-year"
+                            >
                                 <option value="">All batches</option>
+
                                 @foreach($batchYears as $year)
-                                    <option value="{{ $year }}" @selected((string) request('batch_year') === (string) $year)>Batch {{ $year }}</option>
+                                    <option
+                                        value="{{ $year }}"
+                                        @selected((string) request('batch_year') === (string) $year)
+                                    >
+                                        Batch {{ $year }}
+                                    </option>
                                 @endforeach
+
                                 @if($hasUnassignedSessions)
-                                    <option value="unassigned" @selected(request('batch_year') === 'unassigned')>Unassigned / Unknown batch</option>
+                                    <option
+                                        value="unassigned"
+                                        @selected(request('batch_year') === 'unassigned')
+                                    >
+                                        Unassigned / Unknown batch
+                                    </option>
                                 @endif
                             </select>
                         </div>
+
                     @endif
 
                     <div class="{{ $isAdmin ? 'col-md-12 col-xl-4' : 'col-md-6 col-xl-5' }}">
@@ -396,7 +440,9 @@
                             <option value="">All subjects</option>
 
                             @if($subjectOptions->isEmpty())
-                                <option value="" disabled>No subjects available for this selection</option>
+                                <option value="" disabled>
+                                    No subjects available for this selection
+                                </option>
                             @endif
 
                             @foreach($subjectOptions as $subject)
@@ -443,12 +489,21 @@
 
                 </div>
 
+                {{-- Filter actions --}}
                 <div class="filter-actions mt-3">
 
                     <button type="submit" class="btn btn-primary">
                         <i class="bi bi-search me-1"></i>
                         Generate report
                     </button>
+
+                    <a
+                        href="{{ route($filteredExportRoute, request()->query()) }}"
+                        class="btn btn-outline-success"
+                    >
+                        <i class="bi bi-download me-1"></i>
+                        Download Report
+                    </a>
 
                     <a href="{{ $reportUrl }}" class="btn btn-outline-secondary">
                         Clear
@@ -517,7 +572,6 @@
                                         {{ $item->subject_code }}
                                     </div>
                                 @endif
-
                             </td>
 
                             <td>{{ $item->faculty_name ?? '—' }}</td>
@@ -529,7 +583,6 @@
                             <td class="number">
                                 {{ $item->total_sessions }}
                             </td>
-
 
                         </tr>
 
@@ -601,9 +654,11 @@
                     <div class="col-12 col-md-6 col-xl-3">
                         <div class="report-stat">
                             <div class="report-stat-label">Selected subject</div>
+
                             <div class="fw-bold mt-1">
                                 {{ $selectedSubject->name }}
                             </div>
+
                             <div class="student-meta">
                                 {{ $selectedSubject->classroom?->faculty?->name ?? '—' }}
                                 · Semester {{ $selectedSubject->classroom?->semester ?? '—' }}
@@ -614,9 +669,11 @@
                     <div class="col-6 col-md-6 col-xl-3">
                         <div class="report-stat">
                             <div class="report-stat-label">Classes held</div>
+
                             <div class="report-stat-value">
                                 {{ $classesConducted }}
                             </div>
+
                             <div class="student-meta">
                                 Saved attendance sessions
                             </div>
@@ -626,9 +683,11 @@
                     <div class="col-6 col-md-6 col-xl-3">
                         <div class="report-stat">
                             <div class="report-stat-label">Students enrolled</div>
+
                             <div class="report-stat-value">
                                 {{ $studentAttendance->count() }}
                             </div>
+
                             <div class="student-meta">
                                 Students in this class
                             </div>
@@ -638,9 +697,11 @@
                     <div class="col-6 col-md-6 col-xl-3">
                         <div class="report-stat">
                             <div class="report-stat-label">Minimum attendance</div>
+
                             <div class="report-stat-value">
                                 {{ $threshold }}%
                             </div>
+
                             <div class="student-meta">
                                 Institutional threshold
                             </div>
@@ -845,7 +906,6 @@
                                 <div class="student-name">
                                     {{ $session->subject?->name ?? '—' }}
                                 </div>
-
                             </td>
 
                             <td>
@@ -855,7 +915,10 @@
                             <td>
                                 {{ $session->classroom?->semester ?? '—' }}
                             </td>
-                            <td>{{ $session->batch_year ?? 'Unassigned' }}</td>
+
+                            <td>
+                                {{ $session->batch_year ?? 'Unassigned' }}
+                            </td>
 
                             @if($isAdmin)
                                 <td>
