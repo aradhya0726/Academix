@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Student Management')
@@ -10,7 +9,7 @@
         <div class="eyebrow">Academic Management</div>
         <h1>Student Management</h1>
         <p class="text-muted mb-0">
-            Manage students and filter them by their academic programme.
+            Manage students and filter them by their academic programme and batch.
         </p>
     </div>
 
@@ -46,7 +45,7 @@
                 <div>
                     <h5 class="mb-0">Filter Students</h5>
                     <small class="text-muted">
-                        Narrow down students by faculty, semester or search.
+                        Filter students by faculty, semester, enrolled year or search.
                     </small>
                 </div>
             </div>
@@ -58,16 +57,12 @@
                 <div class="row g-3">
 
                     {{-- FACULTY --}}
-                    <div class="col-lg-3 col-md-6">
+                    <div class="col-lg-2 col-md-6">
                         <label for="faculty_id" class="form-label fw-semibold">
                             Faculty
                         </label>
 
-                        <select
-                            name="faculty_id"
-                            id="faculty_id"
-                            class="form-select"
-                        >
+                        <select name="faculty_id" id="faculty_id" class="form-select">
                             <option value="">All faculties</option>
 
                             @foreach($faculties as $faculty)
@@ -82,16 +77,12 @@
                     </div>
 
                     {{-- SEMESTER --}}
-                    <div class="col-lg-3 col-md-6">
+                    <div class="col-lg-2 col-md-6">
                         <label for="semester" class="form-label fw-semibold">
                             Semester
                         </label>
 
-                        <select
-                            name="semester"
-                            id="semester"
-                            class="form-select"
-                        >
+                        <select name="semester" id="semester" class="form-select">
                             <option value="">All semesters</option>
 
                             @foreach($semesterOptions as $option)
@@ -105,8 +96,43 @@
                         </select>
                     </div>
 
+                    {{-- ENROLLED YEAR --}}
+                    <div class="col-lg-2 col-md-6">
+                        <label for="enrolled_year" class="form-label fw-semibold">
+                            Enrolled Year
+                        </label>
+
+                        <select
+                            name="enrolled_year"
+                            id="enrolled_year"
+                            class="form-select"
+                        >
+                            <option value="">All batches</option>
+
+                            @foreach($enrolledYearOptions as $year)
+                                <option
+                                    value="{{ $year }}"
+                                    @selected((string) $enrolledYear === (string) $year)
+                                >
+                                    {{ $year }} Batch
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    {{-- ACCOUNT STATUS --}}
+                    <div class="col-lg-2 col-md-6">
+                        <label for="status" class="form-label fw-semibold">Account Status</label>
+                        <select name="status" id="status" class="form-select">
+                            <option value="active" @selected($status === 'active')>Active</option>
+                            <option value="inactive" @selected($status === 'inactive')>Inactive</option>
+                            <option value="graduated" @selected($status === 'graduated')>Graduated</option>
+                            <option value="all" @selected($status === 'all')>All statuses</option>
+                        </select>
+                    </div>
+
                     {{-- SEARCH --}}
-                    <div class="col-lg-4 col-md-8">
+                    <div class="col-lg-3 col-md-8">
                         <label for="search" class="form-label fw-semibold">
                             Search students
                         </label>
@@ -121,7 +147,7 @@
                                 name="search"
                                 id="search"
                                 class="form-control"
-                                placeholder="Name, email, phone or enrolled year"
+                                placeholder="Symbol number, name, email or phone"
                                 value="{{ $search }}"
                             >
                         </div>
@@ -183,12 +209,14 @@
                         <thead class="table-light">
                             <tr>
                                 <th class="ps-3">#</th>
+                                <th>Symbol Number</th>
                                 <th>Student</th>
                                 <th>Email</th>
                                 <th>Phone</th>
                                 <th>Faculty</th>
                                 <th>Semester</th>
                                 <th>Enrolled Year</th>
+                                <th>Status</th>
                                 <th class="text-end pe-3">Actions</th>
                             </tr>
                         </thead>
@@ -202,6 +230,8 @@
                                     <td class="ps-3 text-muted">
                                         {{ $students->firstItem() + $loop->index }}
                                     </td>
+
+                                    <td class="fw-semibold">{{ $student->symbol_number ?: '—' }}</td>
 
                                     {{-- STUDENT --}}
                                     <td>
@@ -239,14 +269,10 @@
                                     </td>
 
                                     {{-- EMAIL --}}
-                                    <td>
-                                        <span>{{ $student->email }}</span>
-                                    </td>
+                                    <td>{{ $student->email }}</td>
 
                                     {{-- PHONE --}}
-                                    <td>
-                                        {{ $student->phone_number ?? '—' }}
-                                    </td>
+                                    <td>{{ $student->phone_number ?? '—' }}</td>
 
                                     {{-- FACULTY --}}
                                     <td>
@@ -270,12 +296,25 @@
 
                                     {{-- ENROLLED YEAR --}}
                                     <td>
-                                        {{ $student->enrolled_year ?? '—' }}
+                                        @if($student->enrolled_year)
+                                            <span class="badge bg-primary-subtle text-primary">
+                                                {{ $student->enrolled_year }}
+                                            </span>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
+
+                                    {{-- ACCOUNT STATUS --}}
+                                    <td>
+                                        <span class="badge {{ $student->status === 'active' ? 'bg-success' : ($student->status === 'graduated' ? 'bg-secondary' : 'bg-warning text-dark') }}">
+                                            {{ ucfirst($student->status ?? 'active') }}
+                                        </span>
+
                                     </td>
 
                                     {{-- ACTIONS --}}
                                     <td class="text-end pe-3">
-
                                         <div class="d-inline-flex gap-1">
 
                                             <a
@@ -304,7 +343,6 @@
                                             </form>
 
                                         </div>
-
                                     </td>
 
                                 </tr>
@@ -407,10 +445,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     facultySelect.addEventListener('change', function () {
-
-        // A semester from the previous faculty must not remain selected.
         populateSemesters('');
-
     });
 
     populateSemesters(selectedSemester);

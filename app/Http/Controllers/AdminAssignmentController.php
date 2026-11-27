@@ -11,33 +11,53 @@ use Illuminate\Support\Facades\Storage;
 
 class AdminAssignmentController extends Controller
 {
-    /** Students of the assignment's class, with their submission (if any) */
+    /**
+     * Students belonging to this exact assignment class AND enrollment batch.
+     * A null batch_year is treated as unassigned rather than showing every
+     * batch in the class, which would mix unrelated students in the report.
+     */
     public static function submissionData(Assignment $assignment): array
     {
-        $students = User::where('role', 'student')
-            ->where('class_id', $assignment->class_id)
+        $assignment->loadMissing('classroom');
+        $facultyId = $assignment->classroom?->faculty_id;
+
+        // A promoted student's class_id now points to a later semester.
+        // Match the original assignment cohort and faculty instead of the
+        // student's current class_id so historical submissions stay visible.
+        $students = User::query()
+            ->where('role', 'student')
+            ->where('enrolled_year', $assignment->batch_year)
+            ->whereHas('classroom', function ($query) use ($facultyId) {
+                $query->where('faculty_id', $facultyId);
+            })
             ->orderBy('name')
             ->get();
 
-        $submissions = $assignment->submissions()->get()->keyBy('student_id');
+        $studentIds = $students->pluck('id');
+        $submissions = $studentIds->isEmpty()
+            ? collect()
+            : $assignment->submissions()
+                ->whereIn('student_id', $studentIds)
+                ->get()
+                ->keyBy('student_id');
 
         return compact('assignment', 'students', 'submissions');
     }
 
     /** Delete an assignment together with its attachment and all submitted files */
-    public static function destroyWithFiles(Assignment $assignment): void
-    {
-        if ($assignment->attachment) {
-            Storage::disk('public')->delete($assignment->attachment);
-        }
-
-        foreach ($assignment->submissions as $submission) {
-            Storage::disk('public')->delete($submission->file);
-        }
-
-        $assignment->submissions()->delete();
-        $assignment->delete();
+   public static function destroyWithFiles(Assignment $assignment): void
+{
+    if ($assignment->attachment) {
+        Storage::disk('local')->delete($assignment->attachment);
     }
+
+    foreach ($assignment->submissions as $submission) {
+        Storage::disk('local')->delete($submission->file);
+    }
+
+    $assignment->submissions()->delete();
+    $assignment->delete();
+}
 
     
 public function list(Request $request)

@@ -17,6 +17,8 @@ use Illuminate\Notifications\Notifiable;
     'phone_number',
     'photo',
     'class_id',
+    'status',
+    'symbol_number',
 ])]
 
 #[Hidden([
@@ -27,7 +29,31 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
-    /** Role => dashboard route name. The only place this mapping lives. */
+    public const STATUS_ACTIVE = 'active';
+    public const STATUS_INACTIVE = 'inactive';
+    public const STATUS_GRADUATED = 'graduated';
+
+    public function isActive(): bool
+    {
+        return ($this->status ?? self::STATUS_ACTIVE) === self::STATUS_ACTIVE;
+    }
+
+    /**
+     * Return the correct message when an account is blocked.
+     */
+    public function accountAccessMessage(): string
+    {
+        if (
+            $this->role === 'student' &&
+            $this->status === self::STATUS_GRADUATED
+        ) {
+            return 'Your student account has been marked as graduated. Login is no longer available.';
+        }
+
+        return "Your account is inactive, so you don't have access to LTU Academics.";
+    }
+
+    /** Role => dashboard route name. */
     public const ROLE_DASHBOARDS = [
         'admin'   => 'admin.dashboard',
         'teacher' => 'teacher.dashboard',
@@ -42,13 +68,13 @@ class User extends Authenticatable
         ];
     }
 
-    /** Route name of this user's dashboard, or null for an unknown role. */
+    /** Route name of this user's dashboard. */
     public function dashboardRoute(): ?string
     {
         return self::ROLE_DASHBOARDS[$this->role] ?? null;
     }
 
-    /** Public URL of the saved profile photo, or null if none / file missing. */
+    /** Public URL of the saved profile photo. */
     public function photoUrl(): ?string
     {
         if (! $this->photo) {
@@ -60,7 +86,7 @@ class User extends Authenticatable
         return file_exists(public_path($path)) ? asset($path) : null;
     }
 
-    /** Fallback avatar text, e.g. "AD". */
+    /** Fallback avatar text. */
     public function initials(): string
     {
         $text = mb_strtoupper(mb_substr(trim((string) $this->name), 0, 2));
@@ -68,7 +94,7 @@ class User extends Authenticatable
         return $text !== '' ? $text : 'U';
     }
 
-    /** The class (faculty + semester) a student belongs to */
+    /** The class (faculty + semester) a student belongs to. */
     public function classroom(): BelongsTo
     {
         return $this->belongsTo(ClassModel::class, 'class_id');

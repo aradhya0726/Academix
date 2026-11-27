@@ -71,6 +71,17 @@
                     </div>
 
                     <div class="col-md-6 mb-3">
+                        <label for="status" class="form-label">Account Status</label>
+                        <select name="status" id="status" class="form-select" required>
+                            <option value="active" @selected(old('status', $teacher->status) === 'active')>Active</option>
+                            <option value="inactive" @selected(old('status', $teacher->status) === 'inactive')>Inactive</option>
+                        </select>
+                        @error('status')
+                            <small class="text-danger">{{ $message }}</small>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6 mb-3">
                         <label class="form-label">Change Profile Image</label>
 
                         <input type="file" name="profile_image" id="profile_image"

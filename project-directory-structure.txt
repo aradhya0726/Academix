@@ -1,0 +1,501 @@
+.
+├── Documentations
+│   ├── Mid Defence.key
+│   ├── Proposal
+│   │   └── Project Proposal.pages
+│   ├── Report
+│   │   └── LTU Academics Report.pages
+│   └── images
+│       ├── Add Admin.png
+│       ├── Add Student.png
+│       ├── Add Subject.png
+│       ├── Add Teacher.png
+│       ├── Admin Attendance Report.png
+│       ├── Admin Dashboard.png
+│       ├── Admin list.png
+│       ├── Faculty Edit.png
+│       ├── Faculty List.png
+│       ├── Graduate List.png
+│       ├── HomePage .png
+│       ├── Login.png
+│       ├── Student Dashboard.png
+│       ├── Student List.png
+│       ├── Subject list.png
+│       ├── Teacher Assignment List.png
+│       ├── Teacher Assignment Make.png
+│       ├── Teacher Assignment Submission List.png
+│       ├── Teacher Attendance Mark.png
+│       ├── Teacher Attendance Report.png
+│       ├── Teacher Dashboard.png
+│       ├── Teacher List.png
+│       └── Teacher attendance List.png
+├── README.md
+├── app
+│   ├── Http
+│   │   ├── Controllers
+│   │   │   ├── AccountStatusController.php
+│   │   │   ├── AdminAssignmentController.php
+│   │   │   ├── AdminController.php
+│   │   │   ├── AdminNoticeController.php
+│   │   │   ├── AssignmentDownloadController.php
+│   │   │   ├── AttendanceController.php
+│   │   │   ├── AuthController.php
+│   │   │   ├── ClassController.php
+│   │   │   ├── Concerns
+│   │   │   │   └── HandlesNoticeFiles.php
+│   │   │   ├── Controller.php
+│   │   │   ├── DashboardController.php
+│   │   │   ├── FacultyController.php
+│   │   │   ├── NoticeFeedController.php
+│   │   │   ├── ProfileController.php
+│   │   │   ├── StudentAssignmentController.php
+│   │   │   ├── StudentController.php
+│   │   │   ├── StudentGraduationController.php
+│   │   │   ├── SubjectController.php
+│   │   │   ├── TeacherAssignmentController.php
+│   │   │   ├── TeacherController.php
+│   │   │   └── TeacherNoticeController.php
+│   │   └── Middleware
+│   │       ├── AccountStatusMiddleware.php
+│   │       ├── AdminMiddleware.php
+│   │       ├── RoleMiddleware.php
+│   │       ├── StudentMiddleware.php
+│   │       └── TeacherMiddleware.php
+│   ├── Mail
+│   │   ├── ForgotPasswordMail.php
+│   │   └── NewUserWelcomeMail.php
+│   ├── Models
+│   │   ├── Assignment.php
+│   │   ├── AssignmentSubmission.php
+│   │   ├── AttendanceRecord.php
+│   │   ├── AttendanceSession.php
+│   │   ├── ClassModel.php
+│   │   ├── Faculty.php
+│   │   ├── Notice.php
+│   │   ├── Subject.php
+│   │   └── User.php
+│   └── Providers
+│       └── AppServiceProvider.php
+├── artisan
+├── bootstrap
+│   ├── app.php
+│   └── providers.php
+├── composer.json
+├── composer.lock
+├── config
+│   ├── app.php
+│   ├── attendance.php
+│   ├── auth.php
+│   ├── cache.php
+│   ├── database.php
+│   ├── filesystems.php
+│   ├── logging.php
+│   ├── mail.php
+│   ├── queue.php
+│   ├── services.php
+│   └── session.php
+├── database
+│   ├── database.sqlite
+│   ├── factories
+│   │   └── UserFactory.php
+│   ├── migrations
+│   │   ├── 0001_01_01_000000_create_users_table.php
+│   │   ├── 0001_01_01_000001_create_cache_table.php
+│   │   ├── 0001_01_01_000002_create_jobs_table.php
+│   │   ├── 2026_07_26_034423_add_photo_and_phone_number_to_users_table.php
+│   │   ├── 2026_07_26_034942_move_photo_column_in_users_table.php
+│   │   ├── 2026_07_26_090805_add_password_reset_requested_at_to_users_table.php
+│   │   ├── 2026_10_12_000001_create_faculty_table.php
+│   │   ├── 2026_10_12_000002_create_class_table.php
+│   │   ├── 2026_10_12_000003_create_subject_table.php
+│   │   ├── 2026_10_13_070752_create_notices_table.php
+│   │   ├── 2026_10_13_072636_add_files_to_notices_table.php
+│   │   ├── 2026_10_13_072637_add_class_id_to_users_table.php
+│   │   ├── 2026_10_13_075533_add_enrolled_year_to_users_table.php
+│   │   ├── 2026_10_13_083403_add_link_image_attachment_to_notices_table.php
+│   │   ├── 2026_10_14_123333_create_assignments_tables.php
+│   │   ├── 2026_10_14_130401_add_status_override_to_assignment_submissions_table.php
+│   │   ├── 2026_10_30_093237_create_attendance_table.php
+│   │   ├── 2026_11_19_120615_add_batch_year_to_assignments_and_notices_tables.php
+│   │   ├── 2026_11_19_121103_add_batch_year_to_assignments_table.php
+│   │   ├── 2026_11_19_121632_add_batch_year_to_notices_table.php
+│   │   ├── 2026_11_19_132203_status_to_user_table.php
+│   │   ├── 2026_11_19_135810_add_symbol_number_to_users_table.php
+│   │   └── 2026_11_19_145328_add_batch_year_to_attendance_sessions_table.php
+│   └── seeders
+│       └── DatabaseSeeder.php
+├── package-lock.json
+├── package.json
+├── phpunit.xml
+├── project-directory-structure.txt
+├── public
+│   ├── build
+│   │   ├── assets
+│   │   │   ├── app-BvRk9kiK.js
+│   │   │   ├── app-CKrycxNc.css
+│   │   │   ├── fonts-C9MNnjVw.css
+│   │   │   ├── instrument-sans-400-normal-D1W7dsQl.woff
+│   │   │   ├── instrument-sans-400-normal-DRC__1Mx.woff2
+│   │   │   ├── instrument-sans-500-normal-Dk9ku72i.woff2
+│   │   │   ├── instrument-sans-500-normal-Z6ESRlEs.woff
+│   │   │   ├── instrument-sans-600-normal-B7fBEWYG.woff2
+│   │   │   └── instrument-sans-600-normal-B9e8oLYv.woff
+│   │   ├── fonts-manifest.json
+│   │   └── manifest.json
+│   ├── dist
+│   │   ├── css
+│   │   │   └── adminlte.min2167.css
+│   │   ├── img
+│   │   │   ├── AdminLTELogo.png
+│   │   │   ├── avatar.png
+│   │   │   ├── avatar2.png
+│   │   │   ├── avatar3.png
+│   │   │   ├── avatar4.png
+│   │   │   ├── avatar5.png
+│   │   │   ├── credit
+│   │   │   │   ├── american-express.png
+│   │   │   │   ├── mastercard.png
+│   │   │   │   ├── paypal2.png
+│   │   │   │   └── visa.png
+│   │   │   ├── default-150x150.png
+│   │   │   ├── photo1.png
+│   │   │   ├── photo2.png
+│   │   │   ├── photo3.jpg
+│   │   │   ├── photo4.jpg
+│   │   │   ├── prod-1.jpg
+│   │   │   ├── prod-2.jpg
+│   │   │   ├── prod-3.jpg
+│   │   │   ├── prod-4.jpg
+│   │   │   ├── prod-5.jpg
+│   │   │   ├── user1-128x128.jpg
+│   │   │   ├── user2-160x160.jpg
+│   │   │   ├── user3-128x128.jpg
+│   │   │   ├── user4-128x128.jpg
+│   │   │   ├── user5-128x128.jpg
+│   │   │   ├── user6-128x128.jpg
+│   │   │   ├── user7-128x128.jpg
+│   │   │   └── user8-128x128.jpg
+│   │   └── js
+│   │       ├── adminlte.min2167.js
+│   │       ├── adminlte2167.js
+│   │       ├── demo.js
+│   │       └── pages
+│   │           ├── dashboard.js
+│   │           ├── dashboard2.js
+│   │           └── dashboard3.js
+│   ├── favicon.ico
+│   ├── index.php
+│   ├── plugins
+│   │   ├── bootstrap
+│   │   │   └── js
+│   │   │       └── bootstrap.bundle.min.js
+│   │   ├── bootstrap-colorpicker
+│   │   │   ├── css
+│   │   │   │   └── bootstrap-colorpicker.min.css
+│   │   │   └── js
+│   │   │       └── bootstrap-colorpicker.min.js
+│   │   ├── bootstrap-slider
+│   │   │   ├── bootstrap-slider.min.js
+│   │   │   └── css
+│   │   │       └── bootstrap-slider.min.css
+│   │   ├── bootstrap-switch
+│   │   │   └── js
+│   │   │       └── bootstrap-switch.min.js
+│   │   ├── bootstrap4-duallistbox
+│   │   │   ├── bootstrap-duallistbox.min.css
+│   │   │   └── jquery.bootstrap-duallistbox.min.js
+│   │   ├── bs-custom-file-input
+│   │   │   └── bs-custom-file-input.min.js
+│   │   ├── bs-stepper
+│   │   │   ├── css
+│   │   │   │   └── bs-stepper.min.css
+│   │   │   └── js
+│   │   │       └── bs-stepper.min.js
+│   │   ├── chart.js
+│   │   │   └── Chart.min.js
+│   │   ├── codemirror
+│   │   │   ├── codemirror.css
+│   │   │   ├── codemirror.js
+│   │   │   ├── mode
+│   │   │   │   ├── css
+│   │   │   │   ├── htmlmixed
+│   │   │   │   └── xml
+│   │   │   └── theme
+│   │   │       └── monokai.css
+│   │   ├── datatables
+│   │   │   └── jquery.dataTables.min.js
+│   │   ├── datatables-bs4
+│   │   │   ├── css
+│   │   │   │   └── dataTables.bootstrap4.min.css
+│   │   │   └── js
+│   │   │       └── dataTables.bootstrap4.min.js
+│   │   ├── datatables-buttons
+│   │   │   ├── css
+│   │   │   │   └── buttons.bootstrap4.min.css
+│   │   │   └── js
+│   │   │       ├── buttons.bootstrap4.min.js
+│   │   │       ├── buttons.colVis.min.js
+│   │   │       ├── buttons.html5.min.js
+│   │   │       ├── buttons.print.min.js
+│   │   │       └── dataTables.buttons.min.js
+│   │   ├── datatables-responsive
+│   │   │   ├── css
+│   │   │   │   └── responsive.bootstrap4.min.css
+│   │   │   └── js
+│   │   │       ├── dataTables.responsive.min.js
+│   │   │       └── responsive.bootstrap4.min.js
+│   │   ├── daterangepicker
+│   │   │   ├── daterangepicker.css
+│   │   │   └── daterangepicker.js
+│   │   ├── dropzone
+│   │   │   └── min
+│   │   │       ├── dropzone.min.css
+│   │   │       └── dropzone.min.js
+│   │   ├── ekko-lightbox
+│   │   │   ├── ekko-lightbox.css
+│   │   │   └── ekko-lightbox.min.js
+│   │   ├── filterizr
+│   │   │   └── jquery.filterizr.min.js
+│   │   ├── flag-icon-css
+│   │   │   ├── css
+│   │   │   │   └── flag-icon.min.css
+│   │   │   └── flags
+│   │   │       ├── 1x1
+│   │   │       └── 4x3
+│   │   ├── flot
+│   │   │   ├── jquery.flot.js
+│   │   │   └── plugins
+│   │   │       ├── jquery.flot.pie.js
+│   │   │       └── jquery.flot.resize.js
+│   │   ├── fontawesome-free
+│   │   │   ├── css
+│   │   │   │   └── all.min.css
+│   │   │   └── webfonts
+│   │   │       ├── fa-brands-400.eot
+│   │   │       ├── fa-brands-400.svg
+│   │   │       ├── fa-brands-400.ttf
+│   │   │       ├── fa-brands-400.woff
+│   │   │       ├── fa-brands-400.woff2
+│   │   │       ├── fa-brands-400d41d.eot
+│   │   │       ├── fa-regular-400.eot
+│   │   │       ├── fa-regular-400.svg
+│   │   │       ├── fa-regular-400.ttf
+│   │   │       ├── fa-regular-400.woff
+│   │   │       ├── fa-regular-400.woff2
+│   │   │       ├── fa-regular-400d41d.eot
+│   │   │       ├── fa-solid-900.eot
+│   │   │       ├── fa-solid-900.svg
+│   │   │       ├── fa-solid-900.ttf
+│   │   │       ├── fa-solid-900.woff
+│   │   │       ├── fa-solid-900.woff2
+│   │   │       └── fa-solid-900d41d.eot
+│   │   ├── fullcalendar
+│   │   │   ├── main.css
+│   │   │   └── main.js
+│   │   ├── icheck-bootstrap
+│   │   │   └── icheck-bootstrap.min.css
+│   │   ├── inputmask
+│   │   │   └── jquery.inputmask.min.js
+│   │   ├── ion-rangeslider
+│   │   │   ├── css
+│   │   │   │   └── ion.rangeSlider.min.css
+│   │   │   └── js
+│   │   │       └── ion.rangeSlider.min.js
+│   │   ├── jquery
+│   │   │   └── jquery.min.js
+│   │   ├── jquery-knob
+│   │   │   └── jquery.knob.min.js
+│   │   ├── jquery-mapael
+│   │   │   ├── jquery.mapael.min.js
+│   │   │   └── maps
+│   │   │       └── usa_states.min.js
+│   │   ├── jquery-mousewheel
+│   │   │   └── jquery.mousewheel.js
+│   │   ├── jquery-ui
+│   │   │   └── jquery-ui.min.js
+│   │   ├── jquery-validation
+│   │   │   ├── additional-methods.min.js
+│   │   │   └── jquery.validate.min.js
+│   │   ├── jqvmap
+│   │   │   ├── jquery.vmap.min.js
+│   │   │   ├── jqvmap.min.css
+│   │   │   └── maps
+│   │   │       └── jquery.vmap.usa.js
+│   │   ├── jsgrid
+│   │   │   ├── demos
+│   │   │   │   └── db.js
+│   │   │   ├── jsgrid-theme.min.css
+│   │   │   ├── jsgrid.min.css
+│   │   │   └── jsgrid.min.js
+│   │   ├── jszip
+│   │   │   └── jszip.min.js
+│   │   ├── moment
+│   │   │   └── moment.min.js
+│   │   ├── overlayScrollbars
+│   │   │   ├── css
+│   │   │   │   └── OverlayScrollbars.min.css
+│   │   │   └── js
+│   │   │       └── jquery.overlayScrollbars.min.js
+│   │   ├── pace-progress
+│   │   │   ├── pace.min.js
+│   │   │   └── themes
+│   │   │       └── black
+│   │   ├── pdfmake
+│   │   │   ├── pdfmake.min.js
+│   │   │   └── vfs_fonts.js
+│   │   ├── raphael
+│   │   │   └── raphael.min.js
+│   │   ├── select2
+│   │   │   ├── css
+│   │   │   │   └── select2.min.css
+│   │   │   └── js
+│   │   │       └── select2.full.min.js
+│   │   ├── select2-bootstrap4-theme
+│   │   │   └── select2-bootstrap4.min.css
+│   │   ├── simplemde
+│   │   │   └── simplemde.min.html
+│   │   ├── sparklines
+│   │   │   └── sparkline.js
+│   │   ├── summernote
+│   │   │   ├── font
+│   │   │   │   ├── summernote.ttf
+│   │   │   │   ├── summernote.woff
+│   │   │   │   ├── summernote.woff2
+│   │   │   │   └── summernoted41d.eot
+│   │   │   ├── summernote-bs4.min.css
+│   │   │   └── summernote-bs4.min.js
+│   │   ├── sweetalert2
+│   │   │   ├── sweetalert2.min.css
+│   │   │   └── sweetalert2.min.js
+│   │   ├── sweetalert2-theme-bootstrap-4
+│   │   │   └── bootstrap-4.min.css
+│   │   ├── tempusdominus-bootstrap-4
+│   │   │   ├── css
+│   │   │   │   └── tempusdominus-bootstrap-4.min.css
+│   │   │   └── js
+│   │   │       └── tempusdominus-bootstrap-4.min.js
+│   │   ├── toastr
+│   │   │   ├── toastr.min.css
+│   │   │   └── toastr.min.js
+│   │   └── uplot
+│   │       ├── uPlot.iife.min.js
+│   │       └── uPlot.min.css
+│   ├── robots.txt
+│   └── uploads
+│       └── profile
+│           ├── 1785048735.jpeg
+│           ├── 1785049583.jpeg
+│           ├── 1785050564.png
+│           ├── 1785059211.jpeg
+│           ├── 1791874490_6acdd5ba195fb.jpg
+│           ├── 1791876016_6acddbb0d1216.jpg
+│           ├── 1791878043_6acde39bdb212.jpeg
+│           ├── 1793330805_6ae40e754ec3b.jpeg
+│           ├── 1793331042_6ae40f62bc80c.jpeg
+│           ├── 1793331199_6ae40fff9a356.jpeg
+│           ├── 1793337106_6ae4271282131.jpg
+│           ├── 1793600494_6ae82beea6706.jpg
+│           ├── 1793600721_6ae82cd145077.jpg
+│           ├── 1794978188_6afd318c291b0.jpg
+│           ├── 1794980259_6afd39a32d6b2.jpg
+│           ├── 1794985360_6afd4d907d8ed.jpg
+│           ├── 1795076480_6afeb18039b57.jpg
+│           ├── 1795076877_6afeb30d91cf9.jpg
+│           ├── 1795151850_6affd7ea827c8.jpg
+│           └── 1795569636_6b0637e42f871.jpg
+├── resources
+│   ├── css
+│   │   └── app.css
+│   ├── js
+│   │   └── app.js
+│   └── views
+│       ├── Profile
+│       │   ├── settings.blade.php
+│       │   └── show.blade.php
+│       ├── admin
+│       │   ├── admin
+│       │   │   ├── add.blade.php
+│       │   │   ├── edit.blade.php
+│       │   │   └── list.blade.php
+│       │   ├── class
+│       │   │   ├── _form.blade.php
+│       │   │   ├── add.blade.php
+│       │   │   ├── edit.blade.php
+│       │   │   └── list.blade.php
+│       │   ├── dashboard.blade.php
+│       │   ├── faculty
+│       │   │   ├── _form.blade.php
+│       │   │   ├── add.blade.php
+│       │   │   ├── edit.blade.php
+│       │   │   └── list.blade.php
+│       │   ├── graduation
+│       │   │   └── index.blade.php
+│       │   ├── notice
+│       │   │   ├── _form.blade.php
+│       │   │   ├── add.blade.php
+│       │   │   ├── edit.blade.php
+│       │   │   └── list.blade.php
+│       │   ├── partials
+│       │   │   └── profile-image-cropper.blade.php
+│       │   ├── student
+│       │   │   ├── add.blade.php
+│       │   │   ├── edit.blade.php
+│       │   │   └── list.blade.php
+│       │   ├── subject
+│       │   │   ├── _form.blade.php
+│       │   │   ├── add.blade.php
+│       │   │   ├── edit.blade.php
+│       │   │   └── list.blade.php
+│       │   └── teacher
+│       │       ├── add.blade.php
+│       │       ├── edit.blade.php
+│       │       ├── list.blade.php
+│       │       └── notice
+│       ├── assignments
+│       │   ├── _form.blade.php
+│       │   ├── add.blade.php
+│       │   ├── edit.blade.php
+│       │   ├── list.blade.php
+│       │   ├── student_list.blade.php
+│       │   ├── student_show.blade.php
+│       │   └── submissions.blade.php
+│       ├── attendance
+│       │   ├── _styles.blade.php
+│       │   ├── admin
+│       │   │   └── reports.blade.php
+│       │   ├── student
+│       │   │   └── index.blade.php
+│       │   └── teacher
+│       │       └── index.blade.php
+│       ├── auth
+│       │   ├── forgot.blade.php
+│       │   ├── login.blade.php
+│       │   └── reset.blade.php
+│       ├── emails
+│       │   ├── forgot.blade.php
+│       │   └── welcome.blade.php
+│       ├── layouts
+│       │   ├── app.blade.php
+│       │   ├── auth.blade.php
+│       │   ├── footer.blade.php
+│       │   └── header.blade.php
+│       ├── notices
+│       │   ├── _form.blade.php
+│       │   ├── feed.blade.php
+│       │   └── show.blade.php
+│       ├── student
+│       │   └── dashboard.blade.php
+│       ├── teacher
+│       │   └── dashboard.blade.php
+│       └── welcome.blade.php
+├── routes
+│   ├── academic.php
+│   ├── console.php
+│   └── web.php
+├── tests
+│   ├── Feature
+│   ├── TestCase.php
+│   └── Unit
+└── vite.config.js
+
+150 directories, 349 files

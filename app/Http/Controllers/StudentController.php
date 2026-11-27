@@ -1,7 +1,7 @@
 <?php
 
 namespace App\Http\Controllers;
-use App\Models\Faculty;
+
 use App\Models\ClassModel;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -26,414 +26,421 @@ class StudentController extends Controller
             ->values();
     }
 
-    private function studentFormOptions($includeInactive = false, $currentFacultyId = null)
-{
-    $facultyQuery = Faculty::query();
-
-    if ($includeInactive) {
-        $facultyQuery->where(function ($query) use ($currentFacultyId) {
-            $query->where('status', 0);
-
-            if ($currentFacultyId) {
-                $query->orWhere('id', $currentFacultyId);
-            }
-        });
-    } else {
-        $facultyQuery->where('status', 0);
-    }
-
-    $faculties = $facultyQuery->orderBy('name')->get();
-
-    $classQuery = ClassModel::query();
-
-    if (!$includeInactive) {
-        $classQuery->where('status', 0);
-    }
-
-    $classes = $classQuery->get(['id', 'faculty_id', 'semester']);
-
-    $semesterMap = $classes
-        ->groupBy('faculty_id')
-        ->map(function ($facultyClasses) {
-            return $facultyClasses
-                ->pluck('semester')
-                ->filter()
-                ->unique()
-                ->sort()
-                ->values();
-        })
-        ->toArray();
-
-    return compact('faculties', 'semesterMap');
-}
-
     /**
-     * Display all students.
+     * Display all students with filters.
      */
-  
-public function list(Request $request)
-{
-    $filters = $request->validate([
-        'search' => ['nullable', 'string', 'max:100'],
-        'faculty_id' => ['nullable', 'integer', 'exists:faculty,id'],
-        'semester' => ['nullable', 'integer', 'min:1'],
-    ]);
+    public function list(Request $request)
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'faculty_id' => ['nullable', 'integer', 'exists:faculty,id'],
+            'semester' => ['nullable', 'integer', 'min:1'],
+            'status' => ['nullable', Rule::in(['active', 'inactive', 'graduated', 'all'])],
+            'enrolled_year' => [
+                'nullable',
+                'integer',
+                'min:2000',
+                'max:' . (date('Y') + 1),
+            ],
+        ]);
 
-    $search = $filters['search'] ?? '';
-    $facultyId = $filters['faculty_id'] ?? null;
-    $semester = $filters['semester'] ?? null;
+        $search = trim($filters['search'] ?? '');
+        $facultyId = $filters['faculty_id'] ?? null;
+        $semester = $filters['semester'] ?? null;
+        $enrolledYear = $filters['enrolled_year'] ?? null;
+        $status = $filters['status'] ?? 'active';
 
-    /*
-    |--------------------------------------------------------------------------
-    | Academic filter options
-    |--------------------------------------------------------------------------
-    | Build the faculty and semester options from existing class records.
-    | No database IDs are displayed in the interface.
-    */
-    $academicClasses = ClassModel::with('faculty')
-        ->get();
+        // Get academic classes and faculty options.
+        $academicClasses = ClassModel::with('faculty')->get();
 
-    $faculties = $academicClasses
-        ->pluck('faculty')
-        ->filter()
-        ->unique('id')
-        ->sortBy('name')
-        ->values();
+        $faculties = $academicClasses
+            ->pluck('faculty')
+            ->filter()
+            ->unique('id')
+            ->sortBy('name')
+            ->values();
 
-    $semesterMap = $academicClasses
-        ->groupBy('faculty_id')
-        ->map(function ($classes) {
-            return $classes
+        // Build semester options for each faculty.
+        $semesterMap = $academicClasses
+            ->groupBy('faculty_id')
+            ->map(function ($classes) {
+                return $classes
+                    ->pluck('semester')
+                    ->filter(fn ($value) => $value !== null && $value !== '')
+                    ->unique()
+                    ->sort()
+                    ->values();
+            })
+            ->toArray();
+
+        $semesterOptions = $facultyId
+            ? collect($semesterMap[$facultyId] ?? [])
+            : $academicClasses
                 ->pluck('semester')
                 ->filter(fn ($value) => $value !== null && $value !== '')
                 ->unique()
                 ->sort()
                 ->values();
-        })
-        ->toArray();
 
-    $semesterOptions = $facultyId
-        ? collect($semesterMap[$facultyId] ?? [])
-        : $academicClasses
-            ->pluck('semester')
-            ->filter(fn ($value) => $value !== null && $value !== '')
-            ->unique()
-            ->sort()
-            ->values();
+        // Get available enrolled years.
+        $enrolledYearOptions = User::where('role', 'student')
+            ->whereNotNull('enrolled_year')
+            ->distinct()
+            ->orderByDesc('enrolled_year')
+            ->pluck('enrolled_year');
 
-    /*
-    |--------------------------------------------------------------------------
-    | Student query
-    |--------------------------------------------------------------------------
-    */
-    $students = User::with('classroom.faculty')
-        ->where('role', 'student')
+        // Build student query.
+        $students = User::with('classroom.faculty')
+            ->where('role', 'student')
+            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
 
-        // Search by student name, email, phone or enrolled year.
-        ->when($search !== '', function ($query) use ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', '%' . $search . '%')
-                    ->orWhere('email', 'like', '%' . $search . '%')
-                    ->orWhere('phone_number', 'like', '%' . $search . '%')
-                    ->orWhere('enrolled_year', 'like', '%' . $search . '%');
-            });
-        })
+            // Search by symbol number, name, email, phone or enrolled year.
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhere('symbol_number', 'like', "%{$search}%")
+                        ->orWhere('phone_number', 'like', "%{$search}%")
+                        ->orWhere('enrolled_year', 'like', "%{$search}%");
+                });
+            })
 
-        // Filter by faculty and/or semester.
-        ->when($facultyId || $semester, function ($query) use ($facultyId, $semester) {
-            $query->whereHas('classroom', function ($classQuery) use ($facultyId, $semester) {
-                if ($facultyId) {
-                    $classQuery->where('faculty_id', $facultyId);
-                }
+            // Filter by faculty and/or current semester.
+            ->when($facultyId || $semester, function ($query) use ($facultyId, $semester) {
+                $query->whereHas('classroom', function ($classQuery) use ($facultyId, $semester) {
+                    if ($facultyId) {
+                        $classQuery->where('faculty_id', $facultyId);
+                    }
 
-                if ($semester) {
-                    $classQuery->where('semester', $semester);
-                }
-            });
-        })
+                    if ($semester) {
+                        $classQuery->where('semester', $semester);
+                    }
+                });
+            })
 
-        ->orderByDesc('id')
-        ->paginate(10)
-        ->withQueryString();
+            // Filter by original enrolled year.
+            ->when($enrolledYear !== null, function ($query) use ($enrolledYear) {
+                $query->where('enrolled_year', $enrolledYear);
+            })
 
-    return view('admin.student.list', compact(
-        'students',
-        'search',
-        'faculties',
-        'semesterOptions',
-        'semesterMap',
-        'facultyId',
-        'semester'
-    ));
-}
+            ->orderBy('name', 'asc')
+            ->orderBy('id', 'asc')
+            ->paginate(10)
+            ->withQueryString();
 
-
+        return view('admin.student.list', compact(
+            'students',
+            'search',
+            'faculties',
+            'semesterOptions',
+            'semesterMap',
+            'facultyId',
+            'semester',
+            'enrolledYear',
+            'enrolledYearOptions',
+            'status'
+        ));
+    }
 
     /**
      * Show the add student form.
      */
     public function add()
-{
-    $options = $this->studentFormOptions();
+    {
+        $classes = $this->classes();
 
-    return view('admin.student.add', $options);
-}
+        // The add form uses a faculty dropdown and loads semesters from this map.
+        $faculties = $classes
+            ->pluck('faculty')
+            ->filter()
+            ->unique('id')
+            ->sortBy('name')
+            ->values();
 
+        $semesterMap = $classes
+            ->groupBy('faculty_id')
+            ->map(function ($facultyClasses) {
+                return $facultyClasses
+                    ->pluck('semester')
+                    ->filter(fn ($value) => $value !== null && $value !== '')
+                    ->unique()
+                    ->sort()
+                    ->values();
+            })
+            ->toArray();
+
+        return view('admin.student.add', compact(
+            'classes',
+            'faculties',
+            'semesterMap'
+        ));
+    }
 
     /**
      * Insert a new student and send welcome email.
      */
     public function insert(Request $request)
-{
-    $request->validate([
-        'name' => 'required|string|max:255',
+    {
+        $request->validate([
+            'name' => 'required|string|max:255',
 
-        'email' => 'required|email|unique:users,email',
+            'symbol_number' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('users', 'symbol_number')->where(fn ($query) => $query->where('role', 'student')),
+            ],
 
-        'password' => 'required|min:8|confirmed',
+            'email' => 'required|email|unique:users,email',
 
-        'phone' => [
-            'required',
-            'regex:/^(97|98)[0-9]{8}$/',
-            'unique:users,phone_number',
-        ],
+            'password' => 'required|min:8|confirmed',
 
-        'enrolled_year' => 'required|integer|between:2000,' . date('Y'),
+            'phone' => [
+                'required',
+                'regex:/^(97|98)[0-9]{8}$/',
+                'unique:users,phone_number',
+            ],
 
-        'faculty_id' => [
-            'required',
-            Rule::exists('faculty', 'id')->where('status', 0),
-        ],
+            'enrolled_year' => 'required|integer|between:2000,' . date('Y'),
 
-        'semester' => [
-            'required',
-            'integer',
-            Rule::exists((new ClassModel)->getTable(), 'semester')
-                ->where(function ($query) use ($request) {
-                    $query->where('faculty_id', $request->faculty_id)
-                          ->where('status', 0);
-                }),
-        ],
+            'faculty_id' => [
+                'required',
+                'integer',
+                Rule::exists('faculty', 'id'),
+            ],
 
-        'profile_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'semester' => ['required', 'integer', 'min:1', 'max:8'],
 
-    ], [
-        'faculty_id.required' => 'Please select a faculty.',
-        'semester.required' => 'Please select a semester.',
-        'semester.exists' => 'The selected semester is not available for this faculty.',
-    ]);
+            'profile_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
 
-    $class = ClassModel::where('faculty_id', $request->faculty_id)
-        ->where('semester', $request->semester)
-        ->where('status', 0)
-        ->firstOrFail();
-
-    $user = new User();
-
-    $user->name = trim($request->name);
-    $user->email = trim($request->email);
-    $user->password = Hash::make($request->password);
-    $user->phone_number = trim($request->phone);
-    $user->enrolled_year = $request->enrolled_year;
-    $user->class_id = $class->id;
-    $user->role = 'student';
-
-    if ($request->hasFile('profile_image')) {
-        $file = $request->file('profile_image');
-
-        $filename = time() . '_' . uniqid() . '.' .
-            $file->getClientOriginalExtension();
-
-        $file->move(public_path('uploads/profile'), $filename);
-
-        $user->photo = $filename;
-    }
-
-    $user->save();
-
-    try {
-        Mail::to($user->email)->send(
-            new NewUserWelcomeMail($user, $request->password)
-        );
-    } catch (\Throwable $exception) {
-        Log::error('Student welcome email failed.', [
-            'user_id' => $user->id,
-            'exception' => $exception::class,
-            'message' => $exception->getMessage(),
+        ], [
+            'faculty_id.required' => 'Please choose a faculty.',
+            'semester.required' => 'Please choose a semester.',
         ]);
+
+        // Resolve the selected faculty + semester to the existing class record.
+        $selectedClass = ClassModel::where('faculty_id', $request->faculty_id)
+            ->where('semester', $request->semester)
+            ->where('status', 0)
+            ->first();
+
+        if (! $selectedClass) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'semester' => 'The selected semester is not available for this faculty.',
+                ]);
+        }
+
+        $user = new User();
+
+        $user->name = trim($request->name);
+        $user->symbol_number = trim($request->symbol_number);
+        $user->email = trim($request->email);
+        $user->password = Hash::make($request->password);
+        $user->phone_number = trim($request->phone);
+        $user->enrolled_year = $request->enrolled_year;
+        $user->class_id = $selectedClass->id;
+        $user->role = 'student';
+        $user->status = User::STATUS_ACTIVE;
+
+        // Upload profile image.
+        if ($request->hasFile('profile_image')) {
+            $file = $request->file('profile_image');
+
+            $filename = time() . '_' . uniqid() . '.' .
+                $file->getClientOriginalExtension();
+
+            $file->move(
+                public_path('uploads/profile'),
+                $filename
+            );
+
+            $user->photo = $filename;
+        }
+
+        // Save student account.
+        $user->save();
+
+        // Send welcome email.
+        try {
+            Mail::to($user->email)->send(
+                new NewUserWelcomeMail($user, $request->password)
+            );
+
+        } catch (\Throwable $exception) {
+            Log::error('Student welcome email failed.', [
+                'user_id' => $user->id,
+                'exception' => $exception::class,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return redirect()
+                ->route('student.list')
+                ->with('success', 'New Student Added Successfully')
+                ->with(
+                    'warning',
+                    'Student account created, but welcome email could not be sent.'
+                );
+        }
 
         return redirect()
             ->route('student.list')
             ->with('success', 'New Student Added Successfully')
-            ->with('warning', 'Student account created, but welcome email could not be sent.');
+            ->with('email_sent', true);
     }
-
-    return redirect()
-        ->route('student.list')
-        ->with('success', 'New Student Added Successfully')
-        ->with('email_sent', true);
-}
-
 
     /**
      * Show the edit student form.
      */
     public function edit($id)
-{
-    $student = User::where('role', 'student')
-        ->findOrFail($id);
+    {
+        $student = User::where('role', 'student')
+            ->findOrFail($id);
 
-    $currentClass = $student->class_id
-        ? ClassModel::find($student->class_id)
-        : null;
+        // Include all classes so existing assignments remain selectable,
+        // including classes that may no longer be active for new enrollment.
+        $classes = ClassModel::with('faculty')
+            ->get()
+            ->sortBy(fn ($c) => ($c->faculty->name ?? '') .
+                str_pad((string) $c->semester, 3, '0', STR_PAD_LEFT))
+            ->values();
 
-    $options = $this->studentFormOptions(
-        true,
-        $currentClass?->faculty_id
-    );
+        // The edit form uses the same faculty/semester selectors as the add form.
+        $faculties = $classes
+            ->pluck('faculty')
+            ->filter()
+            ->unique('id')
+            ->sortBy('name')
+            ->values();
 
-    return view('admin.student.edit', array_merge(
-        $options,
-        compact('student')
-    ));
-}
+        $semesterMap = $classes
+            ->groupBy('faculty_id')
+            ->map(function ($facultyClasses) {
+                return $facultyClasses
+                    ->pluck('semester')
+                    ->filter(fn ($value) => $value !== null && $value !== '')
+                    ->unique()
+                    ->sort()
+                    ->values();
+            })
+            ->toArray();
+
+        return view('admin.student.edit', compact(
+            'student',
+            'classes',
+            'faculties',
+            'semesterMap'
+        ));
+    }
 
     /**
      * Update an existing student.
      */
-   
+    public function update(Request $request, $id)
+    {
+        $student = User::where('role', 'student')->findOrFail($id);
 
-public function update(Request $request, $id)
-{
-    $student = User::where('role', 'student')->findOrFail($id);
+        $request->validate([
+            'name' => 'required|string|max:255',
 
-    $request->validate([
-        'name' => 'required|string|max:255',
+            'symbol_number' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('users', 'symbol_number')
+                    ->where(fn ($query) => $query->where('role', 'student'))
+                    ->ignore($student->id),
+            ],
 
-        'email' => 'required|email|unique:users,email,' . $id,
+            'email' => 'required|email|unique:users,email,' . $id,
 
-        'phone' => [
-            'required',
-            'regex:/^(97|98)[0-9]{8}$/',
-            'unique:users,phone_number,' . $id,
-        ],
+            'phone' => [
+                'required',
+                'regex:/^(97|98)[0-9]{8}$/',
+                'unique:users,phone_number,' . $id,
+            ],
 
-        'enrolled_year' => 'required|integer|between:2000,' . date('Y'),
+            'faculty_id' => ['nullable', 'integer', Rule::exists('faculty', 'id')],
+            'semester' => ['nullable', 'integer', 'min:1', 'max:8', 'required_with:faculty_id'],
 
-        'faculty_id' => [
-            'nullable',
-            'required_with:semester',
-            Rule::exists('faculty', 'id'),
-        ],
+            // Administrators may change a student's status in either direction.
+            'status' => ['required', Rule::in([User::STATUS_ACTIVE, User::STATUS_INACTIVE, User::STATUS_GRADUATED])],
 
-        'semester' => [
-            'nullable',
-            'required_with:faculty_id',
-            'integer',
-            Rule::exists((new ClassModel)->getTable(), 'semester')
-                ->where(function ($query) use ($request) {
-                    $query->where('faculty_id', $request->faculty_id);
-                }),
-        ],
+            'profile_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ]);
 
-        'profile_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-    ], [
-        'faculty_id.required_with' => 'Please select a faculty.',
-        'semester.required_with' => 'Please select a semester.',
-        'semester.exists' => 'The selected semester is not available for this faculty.',
-    ]);
+        $previousClassId = $student->class_id;
+        // Preserve the current class unless BOTH replacement values are submitted.
+        $newClassId = $student->class_id;
 
-    // Resolve the selected faculty and semester to the existing class record.
-    $newClassId = null;
+        if ($request->filled('faculty_id') && $request->filled('semester')) {
+            $selectedClass = ClassModel::where('faculty_id', $request->faculty_id)
+                ->where('semester', $request->semester)
+                ->first();
 
-    if ($request->filled('faculty_id') && $request->filled('semester')) {
-        $class = ClassModel::where('faculty_id', $request->faculty_id)
-            ->where('semester', $request->semester)
-            ->first();
-
-        if (!$class) {
-            return back()
-                ->withErrors([
-                    'semester' => 'The selected semester does not belong to this faculty.',
-                ])
-                ->withInput();
-        }
-
-        $newClassId = $class->id;
-    }
-
-    $previousClassId = $student->class_id;
-    $isPromoted = (string) $previousClassId !== (string) $newClassId;
-
-    $newPhoto = null;
-    $oldPhoto = $student->photo;
-
-    // Upload the new image first, if supplied.
-    if ($request->hasFile('profile_image')) {
-        $file = $request->file('profile_image');
-
-        $newPhoto = time() . '_' . uniqid() . '.' .
-            $file->getClientOriginalExtension();
-
-        $file->move(
-            public_path('uploads/profile'),
-            $newPhoto
-        );
-    }
-
-    try {
-        \Illuminate\Support\Facades\DB::transaction(function () use (
-            $student,
-            $request,
-            $newClassId,
-            $newPhoto
-        ) {
-            $student->name = trim($request->name);
-            $student->email = trim($request->email);
-            $student->phone_number = trim($request->phone);
-            $student->enrolled_year = $request->enrolled_year;
-            $student->class_id = $newClassId;
-
-            if ($newPhoto) {
-                $student->photo = $newPhoto;
+            if (! $selectedClass) {
+                return back()->withInput()->withErrors([
+                    'semester' => 'The selected semester is not available for this faculty.',
+                ]);
             }
 
-            $student->save();
-        });
-    } catch (\Throwable $exception) {
-        if (
-            $newPhoto &&
-            file_exists(public_path('uploads/profile/' . $newPhoto))
-        ) {
-            unlink(public_path('uploads/profile/' . $newPhoto));
+            $newClassId = $selectedClass->id;
         }
 
-        throw $exception;
-    }
+        $student->symbol_number = trim($request->symbol_number);
 
-    // Delete the old photo only after a successful update.
-    if (
-        $newPhoto &&
-        $oldPhoto &&
-        file_exists(public_path('uploads/profile/' . $oldPhoto))
-    ) {
-        unlink(public_path('uploads/profile/' . $oldPhoto));
-    }
+        $isPromoted = (string) $previousClassId !== (string) $newClassId;
 
-    if ($isPromoted) {
+        $student->name = trim($request->name);
+        $student->email = trim($request->email);
+        $student->phone_number = trim($request->phone);
+
+        // Status is editable for every student, including graduated students.
+        $student->status = $request->input('status');
+
+        // Upload new profile image.
+        if ($request->hasFile('profile_image')) {
+            $file = $request->file('profile_image');
+
+            $filename = time() . '_' . uniqid() . '.' .
+                $file->getClientOriginalExtension();
+
+            $file->move(
+                public_path('uploads/profile'),
+                $filename
+            );
+
+            // Delete old image after new image is uploaded.
+            if (
+                $student->photo &&
+                file_exists(public_path('uploads/profile/' . $student->photo))
+            ) {
+                unlink(public_path('uploads/profile/' . $student->photo));
+            }
+
+            $student->photo = $filename;
+        }
+
+        // Update current academic class.
+        $student->class_id = $newClassId;
+
+        // Previous attendance and assignment records remain untouched.
+        $student->save();
+
+        if ($isPromoted) {
+            return redirect()
+                ->route('student.list')
+                ->with(
+                    'success',
+                    'Student academic class updated successfully. Previous attendance and assignment records have been preserved. The student will now see the new class records.'
+                );
+        }
+
         return redirect()
             ->route('student.list')
-            ->with(
-                'success',
-                'Student academic class updated successfully. Previous attendance and assignment records have been preserved. The student will now see the new class records.'
-            );
+            ->with('success', 'Student updated successfully.');
     }
-
-    return redirect()
-        ->route('student.list')
-        ->with('success', 'Student updated successfully.');
-}
-
 
     /**
      * Delete a student.
@@ -443,8 +450,7 @@ public function update(Request $request, $id)
         $student = User::where('role', 'student')
             ->findOrFail($id);
 
-
-        // Delete profile image
+        // Delete profile image.
         if (
             $student->photo &&
             file_exists(public_path('uploads/profile/' . $student->photo))
@@ -454,9 +460,7 @@ public function update(Request $request, $id)
             );
         }
 
-
         $student->delete();
-
 
         return redirect()
             ->route('student.list')

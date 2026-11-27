@@ -80,24 +80,35 @@
                     </div>
 
                     <div class="col-md-6 mb-3">
-                        <label class="form-label">Enrolled Year</label>
-                        <select name="enrolled_year"
-                                class="form-control" required>
-
-                            <option value="">Select year</option>
-
-                            @for ($year = date('Y'); $year >= 2000; $year--)
-                                <option value="{{ $year }}"
-                                    {{ old('enrolled_year', $student->enrolled_year) == $year ? 'selected' : '' }}>
-                                    {{ $year }}
-                                </option>
-                            @endfor
-
+                        <label for="status" class="form-label">Account Status</label>
+                        <select name="status" id="status" class="form-select" required>
+                            <option value="active" @selected(old('status', $student->status) === 'active')>Active</option>
+                            <option value="inactive" @selected(old('status', $student->status) === 'inactive')>Inactive</option>
+                            <option value="graduated" @selected(old('status', $student->status) === 'graduated')>Graduated</option>
                         </select>
-
-                        @error('enrolled_year')
+                        @error('status')
                             <small class="text-danger">{{ $message }}</small>
                         @enderror
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Symbol Number</label>
+                        <input type="text" name="symbol_number"
+                               class="form-control @error('symbol_number') is-invalid @enderror"
+                               value="{{ old('symbol_number', $student->symbol_number) }}"
+                               placeholder="Enter official symbol number" required>
+                        @error('symbol_number')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Original Enrolled Year</label>
+                        <input type="text" class="form-control"
+                               value="{{ $student->enrolled_year ?? '—' }}" readonly>
+                        <small class="text-muted">
+                            The original enrollment batch is preserved when the student is promoted to another semester.
+                        </small>
                     </div>
 
                     @php

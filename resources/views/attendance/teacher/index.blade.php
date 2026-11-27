@@ -200,8 +200,46 @@
         </div>
     @endunless
 
+    {{-- STEP 1B: Select the enrollment batch --}}
+    @if($selectedSubject && $selectedBatchYear === null && !$isLegacyUnassignedSession)
+        <div class="att-card att-card-pad mb-4">
+            <h5 class="att-card-title">Choose the student batch</h5>
+            <p class="att-card-sub">
+                {{ $selectedSubject->classroom?->faculty?->name ?? 'Faculty' }}
+                · Semester {{ $selectedSubject->classroom?->semester ?? '—' }}
+                · {{ $selectedSubject->name }}
+            </p>
+
+            @if($batchYears->isEmpty())
+                <div class="alert alert-info mb-0">
+                    No active students with an enrollment year are assigned to this class.
+                    Please ask an administrator to check student enrollment details.
+                </div>
+            @else
+                <form method="GET" action="{{ $indexUrl }}" class="row g-3 align-items-end">
+                    <input type="hidden" name="subject_id" value="{{ $selectedSubject->id }}">
+                    <input type="hidden" name="date" value="{{ $date }}">
+                    <div class="col-md-6">
+                        <label class="form-label" for="att-batch-year">Enrollment batch</label>
+                        <select id="att-batch-year" name="batch_year" class="form-select" required>
+                            <option value="">Choose batch</option>
+                            @foreach($batchYears as $year)
+                                <option value="{{ $year }}">{{ $year }} Batch</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-people me-1"></i> Load this batch
+                        </button>
+                    </div>
+                </form>
+            @endif
+        </div>
+    @endif
+
     {{-- STEP 2: Attendance --}}
-    @if($selectedSubject)
+    @if($selectedSubject && ($selectedBatchYear !== null || $isLegacyUnassignedSession))
         <div class="att-card mb-4">
 
             <div class="att-card-pad d-flex flex-wrap justify-content-between align-items-start gap-2 border-bottom">
@@ -214,6 +252,11 @@
                         {{ $selectedSubject->classroom?->faculty?->name }}
                         &nbsp;|&nbsp;
                         Semester {{ $selectedSubject->classroom?->semester }}
+                        @if($selectedBatchYear !== null)
+                            &nbsp;|&nbsp; Batch {{ $selectedBatchYear }}
+                        @else
+                            &nbsp;|&nbsp; Legacy batch not identified
+                        @endif
                         &nbsp;|&nbsp;
                         {{ $dateLabel }}
                     </div>
@@ -396,6 +439,8 @@
 
                         <input type="hidden" name="attendance_date"
                                value="{{ $date }}">
+                        <input type="hidden" name="batch_year"
+                               value="{{ $selectedBatchYear }}">
 
                         {{-- Toolbar --}}
                         <div class="att-card-pad d-flex flex-wrap align-items-center justify-content-between gap-3">
@@ -631,6 +676,7 @@
                                     <span class="rpt-meta">
                                         {{ $item->classroom?->faculty?->name ?? '—' }}
                                         · Semester {{ $item->classroom?->semester ?? '—' }}
+                                        · Batch {{ $item->batch_year ?? 'Unassigned' }}
                                     </span>
                                 </td>
 
@@ -645,6 +691,7 @@
                                        href="{{ route('teacher.attendance.index', [
                                            'subject_id' => $item->subject_id,
                                            'date' => $item->attendance_date->format('Y-m-d'),
+                                           'batch_year' => $item->batch_year,
                                        ]) }}">
                                         <i class="bi bi-eye me-1"></i>
                                         View session

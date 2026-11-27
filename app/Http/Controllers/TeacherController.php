@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\User;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Hash;
 use App\Mail\NewUserWelcomeMail;
 use Illuminate\Support\Facades\Mail;
@@ -13,9 +14,15 @@ class TeacherController extends Controller
 {
    public function list(Request $request)
 {
-    $search = $request->search;
+    $filters = $request->validate([
+        'search' => ['nullable', 'string', 'max:100'],
+        'status' => ['nullable', 'in:active,inactive,all'],
+    ]);
+    $search = $filters['search'] ?? '';
+    $status = $filters['status'] ?? 'active';
 
     $teachers = User::where('role', 'teacher')
+        ->when($status !== 'all', fn ($query) => $query->where('status', $status))
         ->when($search, function ($query) use ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', '%' . $search . '%')
@@ -27,7 +34,7 @@ class TeacherController extends Controller
         ->paginate(10)
         ->withQueryString();
 
-    return view('admin.teacher.list', compact('teachers', 'search'));
+    return view('admin.teacher.list', compact('teachers', 'search', 'status'));
 }
 
 
@@ -59,6 +66,7 @@ class TeacherController extends Controller
         $user->password = Hash::make($request->password);
         $user->phone_number = trim($request->phone);
         $user->role = 'teacher';
+        $user->status = User::STATUS_ACTIVE;
 
 
         // Upload profile image
@@ -133,6 +141,7 @@ class TeacherController extends Controller
                 'regex:/^(97|98)[0-9]{8}$/',
                 'unique:users,phone_number,' . $id,
             ],
+            'status' => ['required', Rule::in([User::STATUS_ACTIVE, User::STATUS_INACTIVE])],
             'profile_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
@@ -140,6 +149,7 @@ class TeacherController extends Controller
         $teacher->name = trim($request->name);
         $teacher->email = trim($request->email);
         $teacher->phone_number = trim($request->phone);
+        $teacher->status = $request->input('status');
 
 
         // Update profile image

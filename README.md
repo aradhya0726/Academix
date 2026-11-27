@@ -1,99 +1,103 @@
 # LTU Academics
-### Academic Management System
 
-LTU Academics is a web-based academic management system designed to simplify and organize academic and administrative activities within an educational institution.
+**A Web-Based Academic Management System**
 
-The system provides separate functionalities for administrators, teachers, and students through a centralized platform.
+LTU Academics is a web-based academic management system developed as a
+fourth-semester IT Engineering project at Lumbini Technological
+University. It brings selected academic and administrative activities
+into one centralized application.
 
----
+The system provides separate access for **Administrators, Teachers, and
+Students**. Each role has its own dashboard and permitted functions.
 
-## 1. Features
+## Features
 
 ### Administrator
-- Manage users and user roles.
-- Manage faculties, classes, and subjects.
-- Manage academic information.
-- Publish and manage notices.
-- Manage assignments and academic activities.
-- Monitor attendance and academic records.
-- Access administrative reports.
+
+-   Manage administrator, teacher, and student accounts.
+-   Manage faculties, classes, and subjects.
+-   Manage student graduation and account status.
+-   Manage notices and view assignment information.
+-   Access attendance reports.
 
 ### Teacher
-- Access assigned academic information.
-- Manage assignments.
-- Review student submissions.
-- Manage student attendance.
-- View relevant notices and class information.
+
+-   View a role-specific dashboard and assigned academic information.
+-   Create and manage assignments for assigned subjects.
+-   Review student assignment submissions and update submission status.
+-   Publish notices for the permitted audience.
+-   Record attendance by class, subject, batch, and date.
+-   View attendance reports.
 
 ### Student
-- Access personal academic information.
-- View class and subject information.
-- View notices and announcements.
-- View assignments and submit work.
-- Check attendance records.
-- Manage personal profile information.
 
-*Available permissions and features depend on the assigned user role.*
+-   View notices and assignments available to them.
+-   Submit assignment files with an optional note.
+-   View attendance information and export attendance records.
+-   View and update profile information and change their password.
 
----
+## Technology Stack
 
-## 2. Technology Stack
+  Technology              Purpose
+  ----------------------- ----------------------------------
+  PHP 8.3                 Server-side programming language
+  Laravel 13              Backend application framework
+  MySQL                   Relational database
+  Blade                   Server-rendered view templates
+  HTML, CSS, JavaScript   Browser interface
+  Tailwind CSS 4          Interface styling
+  Vite                    Frontend asset building
+  Composer                PHP dependency management
+  npm                     Frontend dependency management
 
-The project uses the following technologies:
+The application follows Laravel's Model-View-Controller (MVC) structure.
+Middleware is used to protect role-specific routes and check account
+status.
 
-- **Backend:** PHP and Laravel
-- **Frontend:** HTML, CSS, JavaScript
-- **CSS Framework:** Tailwind CSS
-- **Frontend Build Tool:** Vite
-- **Database:** MySQL
-- **Dependency Management:** Composer and npm
+## Requirements
 
----
+Before setting up the project, make sure your development environment
+has:
 
-## 3. System Requirements
+-   PHP 8.3 or a compatible version required by the project.
+-   Composer.
+-   MySQL.
+-   Node.js and npm.
+-   A web browser.
 
-Before installing the project, make sure the development or hosting environment has:
+Use the PHP extensions required by the installed Laravel dependencies.
 
-- PHP 8.3 or compatible version required by the project
-- Composer
-- MySQL
-- Node.js and npm
-- PHP extensions required by Laravel and the installed dependencies
-- A web server such as Apache or Nginx for hosted deployment
+## Installation and Setup
 
-Check the actual PHP and Laravel requirements in `composer.json` before installation.
+Follow these steps to run the project locally.
 
----
+### 1. Get the project files
 
-## 4. Installation Guide
+Clone the repository or extract the project ZIP file, then open a
+terminal in the project directory.
 
-### Step 1: Obtain the Project
-
-Extract the supplied project source code or clone the repository.
-
-Open a terminal in the project directory:
-
-```bash
-cd LTU-Academics
+``` bash
+cd path-to-project
 ```
 
-### Step 2: Install PHP Dependencies
+### 2. Install PHP dependencies
 
-```bash
+``` bash
 composer install
 ```
 
-### Step 3: Configure Environment
+### 3. Configure the environment
 
-Create the environment file:
+Copy the example environment file:
 
-```bash
+``` bash
 cp .env.example .env
 ```
 
-Open `.env` and configure the database connection:
+Open `.env` and configure the database settings for your local MySQL
+installation:
 
-```env
+``` env
 APP_NAME="LTU Academics"
 APP_ENV=local
 APP_DEBUG=true
@@ -102,188 +106,148 @@ APP_URL=http://127.0.0.1:8000
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_DATABASE=ltu-academic
-DB_USERNAME=root
-DB_PASSWORD=
+DB_DATABASE=ltu_academics
+DB_USERNAME=your_database_username
+DB_PASSWORD=your_database_password
 ```
 
-Update the database name, username, and password according to your MySQL configuration.
+Create a MySQL database named `ltu_academics`, or use another database
+name and update `DB_DATABASE` accordingly.
 
-**Important:** Never distribute a real `.env` file containing passwords, secret keys, or other private configuration.
+Do not share or commit real database passwords, application keys, or
+other secrets.
 
-### Step 4: Generate Application Key
+### 4. Generate the application key
 
-```bash
+``` bash
 php artisan key:generate
 ```
 
-### Step 5: Create the Database
+### 5. Prepare the database
 
-Create a MySQL database using your preferred database management tool.
+For a fresh database, run the migrations:
 
-For example:
-
-```sql
-CREATE DATABASE `ltu-academic`;
-```
-
-### Step 6: Set Up Database Tables
-
-For a fresh installation, run:
-
-```bash
+``` bash
 php artisan migrate
 ```
 
-If an authorized database backup is supplied, it may instead be imported into the configured database using a MySQL-compatible database management tool.
+If you have been provided with a project database backup, import that
+backup into MySQL instead of assuming that migrations alone will
+recreate its existing records.
 
-Do not import a backup and run migrations blindly without checking whether the database already contains the required tables.
+### 6. Create the storage link
 
-### Step 7: Create Storage Link
-
-```bash
+``` bash
 php artisan storage:link
 ```
 
-### Step 8: Install Frontend Dependencies
+### 7. Install frontend dependencies
 
-```bash
+``` bash
 npm install
 ```
 
-Build the frontend assets:
+### 8. Build frontend assets
 
-```bash
+``` bash
 npm run build
 ```
 
-### Step 9: Start the Application
+### 9. Start the development server
 
-```bash
+``` bash
 php artisan serve
 ```
 
-Open the application in your browser:
+Open the local address shown in the terminal. By default, Laravel
+commonly serves the application at:
 
-```text
+``` text
 http://127.0.0.1:8000
 ```
 
----
+Keep the terminal running while using the local development server.
 
-## 5. Development Mode
+## Project Structure
 
-To run the frontend development server:
+The project follows the standard Laravel directory organization.
+Important areas include:
 
-```bash
-npm run dev
-```
+  Location                  Purpose
+  ------------------------- --------------------------------------------
+  `app/Http/Controllers/`   Request handling and application logic
+  `app/Models/`             Eloquent models and database relationships
+  `app/Http/Middleware/`    Role and account access checks
+  `routes/web.php`          Web application routes
+  `resources/views/`        Blade templates and user interface
+  `database/migrations/`    Database table definitions
+  `public/`                 Publicly served files and built assets
+  `storage/`                Application-generated and uploaded files
+  `resources/`              Frontend source assets and view resources
 
-In another terminal, run:
+## Main Application Modules
 
-```bash
-php artisan serve
-```
+-   **Authentication and dashboards:** Login, logout, password reset,
+    and role-based dashboard redirection.
+-   **User management:** Administrator account management for
+    administrators, teachers, and students.
+-   **Academic structure:** Faculty, class, and subject management.
+-   **Notice management:** Notices with audience settings for relevant
+    users.
+-   **Assignment management:** Assignment creation, file attachments,
+    student submissions, and submission review.
+-   **Attendance management:** Attendance sessions and student
+    attendance records, including present, absent, and late statuses.
+-   **Attendance reports:** Attendance summaries and report access
+    according to user roles.
+-   **Profile and account:** Profile updates, password changes, account
+    status, and student graduation status.
 
----
+## Testing
 
-## 6. Database Configuration
+The project team carried out manual checks of the application's main
+functions and workflows. These included authentication, role-based
+access, academic management, notices, assignments, submissions, and
+attendance operations.
 
-LTU Academics uses MySQL for storing application data.
+PHPUnit is included as a development dependency. A complete
+project-specific automated test suite is not included in this project
+package.
 
-Database configuration is managed through the `.env` file.
+## Security and Configuration Notes
 
-Before installation or restoration:
+-   Keep `.env` private and do not publish real credentials.
+-   Use `APP_DEBUG=false` in a production environment.
+-   Configure a secure database account with only the permissions
+    required by the application.
+-   Back up the database and uploaded files regularly.
+-   Review file permissions and application configuration before
+    deployment.
+-   Do not use a development server as a production hosting solution.
 
-1. Create the target database.
-2. Configure the database credentials.
-3. Import the supplied database backup if required, or run the migrations for a fresh installation.
-4. Verify that the database connection works.
-5. Check that the application can access the required tables.
+## Project Information
 
-Always maintain a separate database backup before performing restoration or migration operations.
+  Item            Details
+  --------------- ----------------------------------------
+  Project         LTU Academics
+  Description     A Web-Based Academic Management System
+  Institution     Lumbini Technological University
+  Programme       IT Engineering
+  Project Level   Fourth Semester
 
----
+## Contributors
 
-## 7. Security Recommendations
+-   Aradhya Dev Nepal
+-   Sanchit Chettri
+-   Simran Budhathoki
 
-For production deployment:
+## Acknowledgement
 
-- Set `APP_ENV=production`.
-- Set `APP_DEBUG=false`.
-- Use HTTPS.
-- Configure strong database credentials.
-- Keep Laravel and dependencies updated.
-- Protect uploaded files and sensitive documents.
-- Restrict access according to user roles.
-- Back up the database regularly.
-- Never expose `.env`, private keys, or database credentials.
-- Configure secure session and cookie settings.
+We acknowledge the Laravel, PHP, MySQL, Tailwind CSS, and Vite
+communities for their documentation and learning resources, which
+supported the development of this project.
 
----
+------------------------------------------------------------------------
 
-## 8. Project Maintenance
-
-The following commands may be useful during maintenance:
-
-Clear application caches:
-
-```bash
-php artisan optimize:clear
-```
-
-Check migration status:
-
-```bash
-php artisan migrate:status
-```
-
-Run automated tests:
-
-```bash
-php artisan test
-```
-
-Build production frontend assets:
-
-```bash
-npm run build
-```
-
----
-
-## 9. Important Notes
-
-- Hosting and server configuration are separate from the supplied source code.
-- Database credentials must be configured by the installing institution.
-- A database backup should be kept securely.
-- The supplied source code should be reviewed before production deployment.
-- Third-party packages and libraries remain subject to their respective licences.
-
----
-
-## 10. Project Information
-
-| Information | Details |
-|---|---|
-| Project Name | LTU Academics |
-| Project Type | Academic Management System |
-| Backend Framework | Laravel |
-| Programming Language | PHP |
-| Database | MySQL |
-| Frontend Build Tool | Vite |
-
----
-
-## 11. Support and Documentation
-
-Refer to the Laravel documentation for framework-related installation and configuration information:
-
-https://laravel.com/docs
-
-For frontend dependencies and build instructions, refer to the relevant package documentation.
-
----
-
-**LTU Academics**
-*Academic Management Made Easier.*
+**LTU Academics --- Bringing academic activities together in one
+platform.**

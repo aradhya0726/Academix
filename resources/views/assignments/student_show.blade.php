@@ -3,16 +3,28 @@
 @section('page-title', 'Assignment')
 
 @section('content')
+@php($canSubmit = (int) $assignment->class_id === (int) auth()->user()->class_id)
 <div class="content-panel">
 
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h1 class="page-title">{{ $assignment->title }}</h1>
-            <p class="text-muted">
+            <p class="text-muted mb-2">
                 {{ $assignment->subject->name ?? '' }} &middot; {{ $assignment->teacher->name ?? '' }} &middot;
                 Due {{ $assignment->due_at->format('d M Y, h:i A') }}
                 @if ($assignment->due_at->isPast()) <span class="badge bg-danger">Past due</span> @endif
             </p>
+            <div class="d-flex flex-wrap gap-2">
+                @if ($assignment->classroom?->semester)
+                    <span class="badge bg-info-subtle text-info-emphasis">Semester {{ $assignment->classroom->semester }}</span>
+                    @if ($currentSemester && $assignment->classroom->semester < $currentSemester)
+                        <span class="badge bg-secondary">Previous semester assignment</span>
+                    @else
+                        <span class="badge bg-primary">Current semester assignment</span>
+                    @endif
+                @endif
+                <span class="badge bg-light text-dark border">Batch {{ $assignment->batch_year }}</span>
+            </div>
         </div>
         <a href="{{ route('student.assignment.list') }}" class="btn btn-outline-primary">
             <i class="bi bi-arrow-left"></i> Assignments
@@ -81,13 +93,24 @@
                     @endif
                 </div>
                 <hr>
-                <p class="text-muted mb-2">You can replace your submission by uploading a new file.</p>
+                @if ($canSubmit)
+                    <p class="text-muted mb-2">You can replace your submission while this is your current semester assignment.</p>
+                @else
+                    <div class="alert alert-info mb-0">
+                        This is a previous-semester assignment. Your submission is kept as academic history and can no longer be replaced.
+                    </div>
+                @endif
+            @elseif (!$canSubmit)
+                <div class="alert alert-info">
+                    This is a previous-semester assignment. You can view its details, but submissions are closed after promotion.
+                </div>
             @elseif ($assignment->due_at->isPast())
                 <div class="alert alert-warning">
                     The deadline has passed. You can still submit, but it will be marked as late.
                 </div>
             @endif
 
+            @if ($canSubmit)
             <form action="{{ route('student.assignment.submit', $assignment->id) }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="mb-3">
@@ -105,6 +128,7 @@
                     {{ $submission ? 'Replace Submission' : 'Submit Work' }}
                 </button>
             </form>
+            @endif
         </div>
     </div>
 

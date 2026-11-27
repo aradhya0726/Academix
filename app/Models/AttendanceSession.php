@@ -9,18 +9,19 @@ use Illuminate\Support\Carbon;
 
 class AttendanceSession extends Model
 {
-    protected $fillable = [
-        'class_id',
-        'subject_id',
-        'teacher_id',
-        'attendance_date',
-        'notes',
-    ];
-
+ protected $fillable = [
+    'class_id',
+    'batch_year',
+    'subject_id',
+    'teacher_id',
+    'attendance_date',
+    'notes',
+];
     protected function casts(): array
     {
         return [
             'attendance_date' => 'date',
+            'batch_year' => 'integer',
         ];
     }
 
@@ -38,12 +39,20 @@ class AttendanceSession extends Model
     /** e.g. "Saturday and Sunday" */
     public static function weekendLabel(): string
     {
-        $names = [0 => 'Sunday', 1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday'];
+        $names = [
+            0 => 'Sunday',
+            1 => 'Monday',
+            2 => 'Tuesday',
+            3 => 'Wednesday',
+            4 => 'Thursday',
+            5 => 'Friday',
+            6 => 'Saturday',
+        ];
 
         $days = collect(self::weekendDays())
             ->unique()
-            ->sortBy(fn ($d) => ($d + 6) % 7)   // Monday-first week, so Sunday comes last
-            ->map(fn ($d) => $names[$d] ?? null)
+            ->sortBy(fn ($day) => ($day + 6) % 7)
+            ->map(fn ($day) => $names[$day] ?? null)
             ->filter()
             ->values()
             ->all();

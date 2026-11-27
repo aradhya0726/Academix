@@ -16,7 +16,8 @@
                 $academicOpen = request()->routeIs('faculty.*')
                     || request()->routeIs('class.*')
                     || request()->routeIs('subject.*')
-                    || request()->routeIs('admin.assignment.*');
+                    || request()->routeIs('admin.assignment.*')
+                    || request()->routeIs('admin.graduation.*');
 
                 $adminActive = request()->routeIs(
                     'admin.list',
@@ -125,6 +126,11 @@
                 <a href="{{ route('admin.assignment.list') }}"
                    class="nav-link-sub {{ request()->routeIs('admin.assignment.*') ? 'active' : '' }}">
                     Assignments
+                </a>
+
+                <a href="{{ route('admin.graduation.index') }}"
+                   class="nav-link-sub {{ request()->routeIs('admin.graduation.*') ? 'active' : '' }}">
+                    Graduate Students
                 </a>
             </div>
 

@@ -9,9 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Assignment extends Model
 {
     protected $fillable = [
-        'subject_id', 'class_id', 'teacher_id', 'title', 'description',
-        'due_at', 'attachment', 'attachment_name',
-    ];
+    'subject_id', 'class_id', 'batch_year', 'teacher_id',
+    'title', 'description', 'due_at', 'attachment', 'attachment_name',
+];
 
     protected function casts(): array
     {

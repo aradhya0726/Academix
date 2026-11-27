@@ -355,6 +355,32 @@
                             </select>
                         </div>
 
+                        <div class="col-md-6 col-xl-2">
+                            <label class="report-label" for="filter-batch-year">Enrollment batch</label>
+                            <select class="form-select" name="batch_year" id="filter-batch-year">
+                                <option value="">All batches</option>
+                                @foreach($batchYears as $year)
+                                    <option value="{{ $year }}" @selected((string) request('batch_year') === (string) $year)>Batch {{ $year }}</option>
+                                @endforeach
+                                @if($hasUnassignedSessions)
+                                    <option value="unassigned" @selected(request('batch_year') === 'unassigned')>Unassigned / Unknown batch</option>
+                                @endif
+                            </select>
+                        </div>
+
+                    @else
+                        <div class="col-md-6 col-xl-3">
+                            <label class="report-label" for="filter-batch-year">Enrollment batch</label>
+                            <select class="form-select" name="batch_year" id="filter-batch-year">
+                                <option value="">All batches</option>
+                                @foreach($batchYears as $year)
+                                    <option value="{{ $year }}" @selected((string) request('batch_year') === (string) $year)>Batch {{ $year }}</option>
+                                @endforeach
+                                @if($hasUnassignedSessions)
+                                    <option value="unassigned" @selected(request('batch_year') === 'unassigned')>Unassigned / Unknown batch</option>
+                                @endif
+                            </select>
+                        </div>
                     @endif
 
                     <div class="{{ $isAdmin ? 'col-md-12 col-xl-4' : 'col-md-6 col-xl-5' }}">
@@ -470,6 +496,7 @@
                         <th>Subject</th>
                         <th>Faculty</th>
                         <th>Semester</th>
+                        <th>Batch</th>
                         <th>Classes held</th>
                     </tr>
                 </thead>
@@ -497,6 +524,8 @@
 
                             <td>Semester {{ $item->semester }}</td>
 
+                            <td>{{ $item->batch_year ?? 'Unassigned' }}</td>
+
                             <td class="number">
                                 {{ $item->total_sessions }}
                             </td>
@@ -507,7 +536,7 @@
                     @empty
 
                         <tr>
-                            <td colspan="4">
+                            <td colspan="5">
                                 <div class="report-empty">
                                     <i class="bi bi-journal-x"></i>
                                     <strong>No subject attendance found</strong>
@@ -549,17 +578,17 @@
             @endif
         </div>
 
-        @if(!$selectedSubject)
+        @if(!$selectedSubject || !request()->filled('batch_year'))
 
             <div class="report-empty">
                 <i class="bi bi-funnel"></i>
 
-                <strong>Select a subject to view individual students</strong>
+                <strong>Select a subject and enrollment batch to view individual students</strong>
 
                 @if($isAdmin)
-                    Choose a faculty, semester and subject above.
+                    Choose a faculty, semester, subject and batch above.
                 @else
-                    Choose one of your assigned subjects above.
+                    Choose one of your assigned subjects and a batch above.
                 @endif
             </div>
 
@@ -791,6 +820,7 @@
                         <th>Subject</th>
                         <th>Faculty</th>
                         <th>Semester</th>
+                        <th>Batch</th>
 
                         @if($isAdmin)
                             <th>Teacher</th>
@@ -825,6 +855,7 @@
                             <td>
                                 {{ $session->classroom?->semester ?? '—' }}
                             </td>
+                            <td>{{ $session->batch_year ?? 'Unassigned' }}</td>
 
                             @if($isAdmin)
                                 <td>
@@ -851,7 +882,7 @@
                     @empty
 
                         <tr>
-                            <td colspan="{{ $isAdmin ? 7 : 6 }}">
+                            <td colspan="{{ $isAdmin ? 8 : 7 }}">
                                 <div class="report-empty">
                                     <i class="bi bi-calendar-x"></i>
                                     <strong>No attendance sessions found</strong>

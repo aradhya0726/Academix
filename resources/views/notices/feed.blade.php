@@ -14,7 +14,9 @@
 
     <div class="mb-4">
         <h1 class="page-title">Notices</h1>
-        <p class="text-muted mb-0">Every notice in the system</p>
+   <p class="text-muted mb-0">
+    Stay updated with announcements and academic notices for your class.
+</p>
     </div>
 
     <form method="GET" action="{{ route($viewRoute) }}" class="row g-2 mb-4">

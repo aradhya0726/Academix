@@ -180,6 +180,7 @@
                         <thead class="table-light">
                             <tr>
                                 <th class="ps-3">Assignment</th>
+                                <th>Semester</th>
                                 <th>Subject</th>
                                 <th>Teacher</th>
                                 <th>Due date</th>
@@ -212,6 +213,17 @@
                                             </small>
                                         @endif
 
+                                    </td>
+
+                                    {{-- SEMESTER --}}
+                                    <td>
+                                        @if($a->classroom?->semester)
+                                            <span class="badge bg-info-subtle text-info-emphasis">
+                                                Semester {{ $a->classroom->semester }}
+                                            </span>
+                                        @else
+                                            <span class="text-muted">—</span>
+                                        @endif
                                     </td>
 
                                     {{-- SUBJECT --}}

@@ -529,6 +529,138 @@
         a.sidebar-brand { text-decoration: none; cursor: pointer; }
     a.sidebar-brand:hover .mark { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(79, 70, 229, 0.4); }
     a.sidebar-brand .mark { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+
+    /*
+     * GLOBAL DARK-MODE COMPONENT FIX
+     * Bootstrap utility classes such as .bg-white and .table-light use
+     * hard-coded light colors. Override them when the saved theme is dark.
+     */
+    html[data-theme="dark"] {
+        color-scheme: dark;
+        --card-bg: #111827;
+        --border: #263449;
+        --text-primary: #E5E7EB;
+        --text-secondary: #94A3B8;
+    }
+
+    html[data-theme="dark"] body,
+    html[data-theme="dark"] .app-main {
+        background-color: var(--page-bg);
+        color: var(--text-primary);
+    }
+
+    /* Cards and their headers */
+    html[data-theme="dark"] .card,
+    html[data-theme="dark"] .card-body,
+    html[data-theme="dark"] .card-header,
+    html[data-theme="dark"] .card-footer {
+        background-color: var(--card-bg);
+        color: var(--text-primary);
+        border-color: var(--border);
+    }
+
+    /* Remove explicit Bootstrap light backgrounds used in page templates */
+    html[data-theme="dark"] .bg-white,
+    html[data-theme="dark"] .card-header.bg-white,
+    html[data-theme="dark"] .input-group-text.bg-white {
+        background-color: var(--card-bg) !important;
+        color: var(--text-primary) !important;
+        border-color: var(--border) !important;
+    }
+
+    html[data-theme="dark"] .card-header h1,
+    html[data-theme="dark"] .card-header h2,
+    html[data-theme="dark"] .card-header h3,
+    html[data-theme="dark"] .card-header h4,
+    html[data-theme="dark"] .card-header h5,
+    html[data-theme="dark"] .card-header h6 {
+        color: var(--text-primary);
+    }
+
+    /* Tables: headers, rows, borders and hover state */
+    html[data-theme="dark"] .table {
+        --bs-table-color: var(--text-primary);
+        --bs-table-bg: transparent;
+        --bs-table-border-color: var(--border);
+        --bs-table-striped-color: var(--text-primary);
+        --bs-table-striped-bg: rgba(255, 255, 255, 0.025);
+        --bs-table-hover-color: #FFFFFF;
+        --bs-table-hover-bg: rgba(148, 163, 184, 0.09);
+        color: var(--text-primary);
+        border-color: var(--border);
+    }
+
+    html[data-theme="dark"] .table > :not(caption) > * > * {
+        background-color: transparent;
+        color: inherit;
+        border-bottom-color: var(--border);
+        box-shadow: none;
+    }
+
+    html[data-theme="dark"] .table thead.table-light,
+    html[data-theme="dark"] .table thead.table-light > tr,
+    html[data-theme="dark"] .table thead.table-light > tr > th,
+    html[data-theme="dark"] .table-light,
+    html[data-theme="dark"] .table-light > th,
+    html[data-theme="dark"] .table-light > td {
+        --bs-table-color: #E5E7EB;
+        --bs-table-bg: #1B2738;
+        --bs-table-border-color: var(--border);
+        background-color: #1B2738 !important;
+        color: #E5E7EB !important;
+        border-color: var(--border) !important;
+    }
+
+    html[data-theme="dark"] .table-hover > tbody > tr:hover > * {
+        --bs-table-color-state: #FFFFFF;
+        --bs-table-bg-state: rgba(148, 163, 184, 0.09);
+        color: #FFFFFF;
+        background-color: rgba(148, 163, 184, 0.09) !important;
+    }
+
+    /* Form controls and input-group addons */
+    html[data-theme="dark"] .form-control,
+    html[data-theme="dark"] .form-select,
+    html[data-theme="dark"] .input-group-text {
+        background-color: #0F172A;
+        color: var(--text-primary);
+        border-color: var(--border);
+    }
+
+    html[data-theme="dark"] .form-control::placeholder {
+        color: #8291A7;
+        opacity: 1;
+    }
+
+    html[data-theme="dark"] .form-select option {
+        background-color: #111827;
+        color: var(--text-primary);
+    }
+
+    html[data-theme="dark"] .form-control:focus,
+    html[data-theme="dark"] .form-select:focus {
+        background-color: #0F172A;
+        color: #FFFFFF;
+        border-color: #3B82F6;
+        box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.18);
+    }
+
+    /* Keep muted helper text readable on dark surfaces */
+    html[data-theme="dark"] .text-muted,
+    html[data-theme="dark"] small.text-muted {
+        color: #94A3B8 !important;
+    }
+
+    /* Bootstrap dropdowns are also used in the top navigation */
+    html[data-theme="dark"] .dropdown-menu {
+        --bs-dropdown-bg: #111827;
+        --bs-dropdown-color: var(--text-primary);
+        --bs-dropdown-link-color: var(--text-primary);
+        --bs-dropdown-link-hover-bg: #1F2937;
+        --bs-dropdown-link-hover-color: #FFFFFF;
+        --bs-dropdown-border-color: var(--border);
+    }
+
 </style>
 
 @stack('styles')

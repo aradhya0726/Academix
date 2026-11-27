@@ -30,52 +30,82 @@ public function teacherIndex(Request $request)
 
     $validated = $request->validate([
         'date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+        'subject_id' => ['nullable', 'integer'],
+        'batch_year' => ['nullable', 'integer', 'min:1900', 'max:2200'],
     ]);
 
     $date = $validated['date'] ?? now()->toDateString();
 
-    $subjects = Subject::with(['classroom.faculty'])
+    // Include currently assigned subjects plus subjects from this teacher's
+    // own saved sessions, so past teaching history remains accessible.
+    $historicalSubjectIds = AttendanceSession::query()
         ->where('teacher_id', $teacherId)
-        ->where('status', 0)
+        ->select('subject_id');
+
+    $subjects = Subject::with(['classroom.faculty'])
+        ->where(function ($query) use ($teacherId, $historicalSubjectIds) {
+            $query->where(function ($current) use ($teacherId) {
+                $current->where('teacher_id', $teacherId)->where('status', 0);
+            })->orWhereIn('id', $historicalSubjectIds);
+        })
         ->orderBy('class_id')
         ->orderBy('name')
         ->get();
 
     $selectedSubject = null;
+    $selectedBatchYear = $validated['batch_year'] ?? null;
+    $batchYears = collect();
     $students = collect();
     $session = null;
     $records = collect();
     $isHistoricalReadOnly = false;
-
+    $isLegacyUnassignedSession = false;
     $isHoliday = AttendanceSession::isHoliday($date);
 
     if ($request->filled('subject_id')) {
-        $requestedSubject = $subjects->firstWhere(
-            'id',
-            (int) $request->subject_id
-        );
+        $selectedSubject = $subjects->firstWhere('id', (int) $request->subject_id);
+        abort_unless($selectedSubject, 403, 'You are not assigned to this subject.');
 
-        abort_unless(
-            $requestedSubject,
-            403,
-            'You are not assigned to this subject.'
-        );
+        $batchYears = User::query()
+            ->where('role', 'student')
+            ->where('class_id', $selectedSubject->class_id)
+            ->whereNotNull('enrolled_year')
+            ->pluck('enrolled_year')
+            ->merge(
+                AttendanceSession::query()
+                    ->where('teacher_id', $teacherId)
+                    ->where('class_id', $selectedSubject->class_id)
+                    ->where('subject_id', $selectedSubject->id)
+                    ->whereNotNull('batch_year')
+                    ->pluck('batch_year')
+            )
+            ->map(fn ($year) => (int) $year)
+            ->unique()
+            ->sortDesc()
+            ->values();
 
-        if (!$isHoliday) {
-            $selectedSubject = $requestedSubject;
+        if ($selectedBatchYear !== null) {
+            abort_unless(
+                $batchYears->contains((int) $selectedBatchYear),
+                422,
+                'There are no active students in the selected batch for this class.'
+            );
+        }
 
-            $session = AttendanceSession::with([
-                'records.student',
-            ])
+        if (!$isHoliday && $selectedBatchYear !== null) {
+            $session = AttendanceSession::with(['records.student'])
                 ->where('teacher_id', $teacherId)
                 ->where('class_id', $selectedSubject->class_id)
                 ->where('subject_id', $selectedSubject->id)
+                ->where('batch_year', $selectedBatchYear)
                 ->whereDate('attendance_date', $date)
                 ->first();
 
-            // Students currently enrolled in this class.
-            $currentStudents = User::where('role', 'student')
+            $currentStudents = User::query()
+                ->where('role', 'student')
+                ->where('status', User::STATUS_ACTIVE)
                 ->where('class_id', $selectedSubject->class_id)
+                ->where('enrolled_year', $selectedBatchYear)
                 ->orderBy('name')
                 ->get();
 
@@ -83,79 +113,55 @@ public function teacherIndex(Request $request)
 
             if ($session) {
                 $records = $session->records->keyBy('student_id');
-
-                // Compare the saved attendance roster with today's roster.
-                $savedStudentIds = $session->records
-                    ->pluck('student_id')
-                    ->map(fn ($id) => (string) $id)
-                    ->sort()
-                    ->values()
-                    ->all();
-
-                $currentStudentIds = $currentStudents
-                    ->pluck('id')
-                    ->map(fn ($id) => (string) $id)
-                    ->sort()
-                    ->values()
-                    ->all();
-
-                $isHistoricalReadOnly =
-                    $savedStudentIds !== $currentStudentIds;
+                $savedIds = $session->records->pluck('student_id')->map(fn ($id) => (string) $id)->sort()->values()->all();
+                $currentIds = $currentStudents->pluck('id')->map(fn ($id) => (string) $id)->sort()->values()->all();
+                $isHistoricalReadOnly = $savedIds !== $currentIds;
 
                 if ($isHistoricalReadOnly) {
-                    // Show only students who actually have records
-                    // in this saved session. Do not add new students.
-                    $students = $session->records
-                        ->pluck('student')
-                        ->filter(fn ($student) =>
-                            $student && $student->role === 'student'
-                        )
-                        ->unique('id')
-                        ->sortBy('name')
-                        ->values();
+                    $students = $session->records->pluck('student')
+                        ->filter(fn ($student) => $student && $student->role === 'student')
+                        ->unique('id')->sortBy('name')->values();
                 }
+            }
+        }
+
+        // Legacy sessions that could not safely be assigned a batch remain
+        // available as read-only history; they are never used for new saves.
+        if (!$isHoliday && $selectedBatchYear === null) {
+            $legacySession = AttendanceSession::with(['records.student'])
+                ->where('teacher_id', $teacherId)
+                ->where('class_id', $selectedSubject->class_id)
+                ->where('subject_id', $selectedSubject->id)
+                ->whereNull('batch_year')
+                ->whereDate('attendance_date', $date)
+                ->first();
+
+            if ($legacySession) {
+                $session = $legacySession;
+                $records = $legacySession->records->keyBy('student_id');
+                $students = $legacySession->records->pluck('student')
+                    ->filter(fn ($student) => $student && $student->role === 'student')
+                    ->unique('id')->sortBy('name')->values();
+                $isHistoricalReadOnly = true;
+                $isLegacyUnassignedSession = true;
             }
         }
     }
 
-    $sessions = AttendanceSession::with([
-        'subject',
-        'classroom.faculty',
-    ])
+    $sessions = AttendanceSession::with(['subject', 'classroom.faculty', 'records'])
         ->where('teacher_id', $teacherId)
-        ->when(
-            $request->filled('from'),
-            fn ($query) => $query->whereDate(
-                'attendance_date',
-                '>=',
-                $request->from
-            )
-        )
-        ->when(
-            $request->filled('to'),
-            fn ($query) => $query->whereDate(
-                'attendance_date',
-                '<=',
-                $request->to
-            )
-        )
+        ->when($request->filled('from'), fn ($query) => $query->whereDate('attendance_date', '>=', $request->from))
+        ->when($request->filled('to'), fn ($query) => $query->whereDate('attendance_date', '<=', $request->to))
         ->orderByDesc('attendance_date')
         ->paginate(12)
         ->withQueryString();
 
     return view('attendance.teacher.index', compact(
-        'subjects',
-        'selectedSubject',
-        'students',
-        'session',
-        'records',
-        'date',
-        'sessions',
-        'isHoliday',
-        'isHistoricalReadOnly'
+        'subjects', 'selectedSubject', 'selectedBatchYear', 'batchYears',
+        'students', 'session', 'records', 'date', 'sessions', 'isHoliday',
+        'isHistoricalReadOnly', 'isLegacyUnassignedSession'
     ));
 }
-
 
 
     // ==========================================
@@ -166,113 +172,72 @@ public function teacherIndex(Request $request)
 public function save(Request $request)
 {
     $data = $request->validate([
-        'subject_id' => [
-            'required',
-            'integer',
-            'exists:subject,id',
-        ],
+        'subject_id' => ['required', 'integer', 'exists:subject,id'],
+        'batch_year' => ['required', 'integer', 'min:1900', 'max:2200'],
         'attendance_date' => [
-            'required',
-            'date_format:Y-m-d',
-            'before_or_equal:today',
+            'required', 'date_format:Y-m-d', 'before_or_equal:today',
             function ($attribute, $value, $fail) {
                 if (AttendanceSession::isHoliday($value)) {
-                    $fail(
-                        Carbon::parse($value)->format('l')
-                        . ' is a weekly holiday ('
-                        . AttendanceSession::weekendLabel()
-                        . '). Please choose a working day.'
-                    );
+                    $fail(Carbon::parse($value)->format('l') . ' is a weekly holiday (' . AttendanceSession::weekendLabel() . '). Please choose a working day.');
                 }
             },
         ],
-        'notes' => [
-            'nullable',
-            'string',
-            'max:2000',
-        ],
-        'attendance' => [
-            'required',
-            'array',
-        ],
-        'attendance.*.status' => [
-            'required',
-            'in:present,absent,late',
-        ],
-        'attendance.*.remarks' => [
-            'nullable',
-            'string',
-            'max:500',
-        ],
+        'notes' => ['nullable', 'string', 'max:2000'],
+        'attendance' => ['required', 'array', 'min:1'],
+        'attendance.*.status' => ['required', 'in:present,absent,late'],
+        'attendance.*.remarks' => ['nullable', 'string', 'max:500'],
     ]);
 
     $subject = Subject::where('id', $data['subject_id'])
         ->where('teacher_id', Auth::id())
+        ->where('status', 0)
         ->firstOrFail();
 
-    $currentStudentIds = User::where('role', 'student')
-        ->where('class_id', $subject->class_id)
-        ->pluck('id')
-        ->map(fn ($id) => (string) $id)
-        ->sort()
-        ->values()
-        ->all();
+    $batchYear = (int) $data['batch_year'];
 
-    // Find an existing attendance session for this class, subject and date.
+    $currentStudentIds = User::query()
+        ->where('role', 'student')
+        ->where('status', User::STATUS_ACTIVE)
+        ->where('class_id', $subject->class_id)
+        ->where('enrolled_year', $batchYear)
+        ->pluck('id')->map(fn ($id) => (string) $id)->sort()->values()->all();
+
+    abort_if(empty($currentStudentIds), 422, 'There are no active students in this batch.');
+
     $existingSession = AttendanceSession::with('records')
         ->where('class_id', $subject->class_id)
         ->where('subject_id', $subject->id)
+        ->where('batch_year', $batchYear)
         ->whereDate('attendance_date', $data['attendance_date'])
         ->first();
 
     if ($existingSession) {
-        // Do not allow a different teacher to overwrite another teacher's session.
-        abort_unless(
-            (int) $existingSession->teacher_id === (int) Auth::id(),
-            403,
-            'You cannot modify an attendance session created by another teacher.'
-        );
+        abort_unless((int) $existingSession->teacher_id === (int) Auth::id(), 403,
+            'You cannot modify an attendance session created by another teacher.');
 
-        $savedStudentIds = $existingSession->records
-            ->pluck('student_id')
-            ->map(fn ($id) => (string) $id)
-            ->sort()
-            ->values()
-            ->all();
-
-        // A changed roster means this is historical attendance.
-        if ($savedStudentIds !== $currentStudentIds) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'attendance' =>
-                        'This attendance session belongs to a previous class roster and is read-only. Its historical records have been preserved.',
-                ]);
+        $savedIds = $existingSession->records->pluck('student_id')->map(fn ($id) => (string) $id)->sort()->values()->all();
+        if ($savedIds !== $currentStudentIds) {
+            return back()->withInput()->withErrors([
+                'attendance' => 'This attendance session belongs to a previous roster and is read-only. Its historical records have been preserved.',
+            ]);
         }
     }
 
-    $submittedIds = array_map(
-        'strval',
-        array_keys($data['attendance'])
-    );
-
+    $submittedIds = array_map('strval', array_keys($data['attendance']));
     sort($submittedIds);
-
     if ($submittedIds !== $currentStudentIds) {
-        return back()
-            ->withInput()
-            ->withErrors([
-                'attendance' =>
-                    'The submitted attendance list does not match the current class roster. Please reload the page.',
-            ]);
+        return back()->withInput()->withErrors([
+            'attendance' => 'The submitted attendance list does not match the active students in the selected batch. Please reload the page.',
+        ]);
     }
 
-    DB::transaction(function () use ($data, $subject) {
+    DB::transaction(function () use ($data, $subject, $batchYear) {
         $session = AttendanceSession::updateOrCreate(
             [
                 'class_id' => $subject->class_id,
                 'subject_id' => $subject->id,
                 'attendance_date' => $data['attendance_date'],
+                'batch_year' => $batchYear,
             ],
             [
                 'teacher_id' => Auth::id(),
@@ -282,27 +247,17 @@ public function save(Request $request)
 
         foreach ($data['attendance'] as $studentId => $row) {
             AttendanceRecord::updateOrCreate(
-                [
-                    'attendance_session_id' => $session->id,
-                    'student_id' => $studentId,
-                ],
-                [
-                    'status' => $row['status'],
-                    'remarks' => $row['remarks'] ?? null,
-                ]
+                ['attendance_session_id' => $session->id, 'student_id' => $studentId],
+                ['status' => $row['status'], 'remarks' => $row['remarks'] ?? null]
             );
         }
     });
 
-    return redirect()
-        ->route('teacher.attendance.index', [
-            'subject_id' => $subject->id,
-            'date' => $data['attendance_date'],
-        ])
-        ->with(
-            'success',
-            'Attendance saved successfully. You can reopen this date to edit it.'
-        );
+    return redirect()->route('teacher.attendance.index', [
+        'subject_id' => $subject->id,
+        'batch_year' => $batchYear,
+        'date' => $data['attendance_date'],
+    ])->with('success', 'Attendance saved successfully for the selected batch.');
 }
 
     // ==========================================
@@ -334,7 +289,7 @@ public function save(Request $request)
             'records' => fn ($query) =>
                 $query->where('student_id', $student->id),
         ])
-            ->where('class_id', $student->class_id)
+            ->whereHas('records', fn ($query) => $query->where('student_id', $student->id))
             ->whereDate('attendance_date', '>=', $from)
             ->whereDate('attendance_date', '<=', $to)
             ->orderByDesc('attendance_date')
@@ -399,7 +354,7 @@ public function save(Request $request)
             'records' => fn ($query) =>
                 $query->where('student_id', $student->id),
         ])
-            ->where('class_id', $student->class_id)
+            ->whereHas('records', fn ($query) => $query->where('student_id', $student->id))
             ->whereDate('attendance_date', '>=', $from)
             ->whereDate('attendance_date', '<=', $to)
             ->orderBy('attendance_date')
@@ -475,7 +430,7 @@ public function save(Request $request)
             'records' => fn ($query) =>
                 $query->where('student_id', $student->id),
         ])
-            ->where('class_id', $student->class_id)
+            ->whereHas('records', fn ($query) => $query->where('student_id', $student->id))
             ->whereDate('attendance_date', $date)
             ->orderBy('subject_id')
             ->get();
@@ -564,6 +519,7 @@ public function save(Request $request)
                     'Date',
                     'Faculty',
                     'Semester',
+                    'Batch Year',
                     'Subject',
                     'Student',
                     'Email',
@@ -580,6 +536,7 @@ public function save(Request $request)
                         $session->attendance_date->format('Y-m-d'),
                         $this->csvSafe($session->classroom->faculty->name ?? ''),
                         $this->csvSafe($session->classroom->semester ?? ''),
+                        $this->csvSafe($session->batch_year ?? 'Unassigned'),
                         $this->csvSafe($session->subject->name ?? ''),
                         $this->csvSafe($record->student->name ?? ''),
                         $this->csvSafe($record->student->email ?? ''),
@@ -633,6 +590,7 @@ public function save(Request $request)
                 'integer',
                 'exists:subject,id',
             ],
+            'batch_year' => ['nullable', 'string', 'max:20'],
         ]);
 
         $user = Auth::user();
@@ -665,6 +623,28 @@ public function save(Request $request)
                 ->orderBy('semester')
                 ->pluck('semester')
             : collect();
+
+        // Batch options come from saved attendance sessions, not current student
+        // class assignments, so promoted students' historical batches remain visible.
+        $batchYears = AttendanceSession::query()
+            ->when(
+                $isAdmin && !empty($filters['faculty_id']),
+                fn ($query) => $query->whereHas('classroom', fn ($q) => $q->where('faculty_id', $filters['faculty_id']))
+            )
+            ->when(
+                $isAdmin && !empty($filters['semester']),
+                fn ($query) => $query->whereHas('classroom', fn ($q) => $q->where('semester', $filters['semester']))
+            )
+            ->when(!$isAdmin, fn ($query) => $query->where('teacher_id', $teacherId))
+            ->whereNotNull('batch_year')
+            ->distinct()
+            ->orderByDesc('batch_year')
+            ->pluck('batch_year');
+
+        $hasUnassignedSessions = AttendanceSession::query()
+            ->when(!$isAdmin, fn ($query) => $query->where('teacher_id', $teacherId))
+            ->whereNull('batch_year')
+            ->exists();
 
         /*
         |--------------------------------------------------------------------------
@@ -786,6 +766,16 @@ public function save(Request $request)
                 fn ($query) => $query
                     ->where('subject_id', $selectedSubject->id)
                     ->where('class_id', $selectedSubject->class_id)
+            )
+            ->when(
+                isset($filters['batch_year']) && $filters['batch_year'] !== '',
+                function ($query) use ($filters) {
+                    if ($filters['batch_year'] === 'unassigned') {
+                        $query->whereNull('batch_year');
+                    } else {
+                        $query->where('batch_year', (int) $filters['batch_year']);
+                    }
+                }
             );
 
         $applyDateFilters($sessionQuery);
@@ -811,6 +801,7 @@ public function save(Request $request)
                 'sub.name as subject_name',
                 'sub.code as subject_code',
                 'c.semester',
+                's.batch_year',
                 'f.name as faculty_name',
             ])
             ->selectRaw('COUNT(DISTINCT s.id) as total_sessions')
@@ -837,7 +828,12 @@ public function save(Request $request)
                 fn ($query) => $query
                     ->where('s.subject_id', $selectedSubject->id)
                     ->where('s.class_id', $selectedSubject->class_id)
-            );
+            )
+            ->when(isset($filters['batch_year']) && $filters['batch_year'] !== '', function ($query) use ($filters) {
+                $filters['batch_year'] === 'unassigned'
+                    ? $query->whereNull('s.batch_year')
+                    : $query->where('s.batch_year', (int) $filters['batch_year']);
+            });
 
         $applyDateFilters($subjectQuery, 's.attendance_date');
 
@@ -848,6 +844,7 @@ public function save(Request $request)
                 'sub.name',
                 'sub.code',
                 'c.semester',
+                's.batch_year',
                 'f.name'
             )
             ->orderBy('sub.name')
@@ -869,10 +866,13 @@ public function save(Request $request)
         $classesConducted = 0;
         $studentAttendance = collect();
 
-        if ($selectedSubject) {
+        if ($selectedSubject && isset($filters['batch_year']) && $filters['batch_year'] !== '') {
             $classSessionsQuery = AttendanceSession::query()
                 ->where('subject_id', $selectedSubject->id)
                 ->where('class_id', $selectedSubject->class_id)
+                ->when(isset($filters['batch_year']) && $filters['batch_year'] !== '', function ($query) use ($filters) {
+                    $filters['batch_year'] === 'unassigned' ? $query->whereNull('batch_year') : $query->where('batch_year', (int) $filters['batch_year']);
+                })
                 ->when(
                     !$isAdmin,
                     fn ($query) => $query->where('teacher_id', $teacherId)
@@ -895,6 +895,9 @@ public function save(Request $request)
                 )
                 ->where('s.subject_id', $selectedSubject->id)
                 ->where('s.class_id', $selectedSubject->class_id)
+                ->when(isset($filters['batch_year']) && $filters['batch_year'] !== '', function ($query) use ($filters) {
+                    $filters['batch_year'] === 'unassigned' ? $query->whereNull('s.batch_year') : $query->where('s.batch_year', (int) $filters['batch_year']);
+                })
                 ->when(
                     !$isAdmin,
                     fn ($query) => $query->where('s.teacher_id', $teacherId)
@@ -922,9 +925,31 @@ public function save(Request $request)
              * Start with every student in the selected class.
              * Students with no records are still displayed.
              */
+            $studentIdsInFilteredSessions = DB::table('attendance_records as ar')
+                ->join('attendance_sessions as s', 's.id', '=', 'ar.attendance_session_id')
+                ->where('s.subject_id', $selectedSubject->id)
+                ->where('s.class_id', $selectedSubject->class_id)
+                ->when(isset($filters['batch_year']) && $filters['batch_year'] !== '', function ($query) use ($filters) {
+                    $filters['batch_year'] === 'unassigned' ? $query->whereNull('s.batch_year') : $query->where('s.batch_year', (int) $filters['batch_year']);
+                })
+                ->pluck('ar.student_id');
+
             $studentAttendance = User::query()
                 ->where('role', 'student')
-                ->where('class_id', $selectedSubject->class_id)
+                ->where(function ($query) use ($selectedSubject, $filters, $studentIdsInFilteredSessions) {
+                    if (isset($filters['batch_year']) && $filters['batch_year'] !== '' && $filters['batch_year'] !== 'unassigned') {
+                        $query->where('enrolled_year', (int) $filters['batch_year'])
+                            ->where(function ($q) use ($selectedSubject, $studentIdsInFilteredSessions) {
+                                $q->where('class_id', $selectedSubject->class_id)
+                                  ->orWhereIn('id', $studentIdsInFilteredSessions);
+                            });
+                    } elseif (($filters['batch_year'] ?? null) === 'unassigned') {
+                        $query->whereIn('id', $studentIdsInFilteredSessions);
+                    } else {
+                        $query->where('class_id', $selectedSubject->class_id)
+                            ->orWhereIn('id', $studentIdsInFilteredSessions);
+                    }
+                })
                 ->orderBy('name')
                 ->get()
                 ->map(function ($student) use (
@@ -993,6 +1018,8 @@ public function save(Request $request)
             'isAdmin' => $isAdmin,
             'faculties' => $faculties,
             'semesters' => $semesters,
+            'batchYears' => $batchYears,
+            'hasUnassignedSessions' => $hasUnassignedSessions,
             'subjectOptions' => $subjectOptions,
             'selectedSubject' => $selectedSubject,
             'filters' => $filters,

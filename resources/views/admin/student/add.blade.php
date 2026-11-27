@@ -75,6 +75,17 @@
                     </div>
 
                     <div class="col-md-6 mb-3">
+                        <label class="form-label">Symbol Number</label>
+                        <input type="text" name="symbol_number"
+                               class="form-control"
+                               value="{{ old('symbol_number') }}"
+                               placeholder="Enter official symbol number" required>
+                        @error('symbol_number')
+                            <small class="text-danger">{{ $message }}</small>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6 mb-3">
                         <label class="form-label">Enrolled Year</label>
                         <select name="enrolled_year"
                                 class="form-control" required>

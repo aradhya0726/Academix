@@ -18,6 +18,8 @@ use App\Http\Controllers\StudentAssignmentController;
 use App\Http\Controllers\AssignmentDownloadController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\AccountStatusController;
+use App\Http\Controllers\StudentGraduationController;
 
 /*
 |--------------------------------------------------------------------------
@@ -74,6 +76,8 @@ Route::post('/reset/{token}', [AuthController::class, 'PostReset'])
 
 Route::middleware('admin')->group(function () {
 
+    Route::post('/admin/accounts/{role}/{id}/status', [AccountStatusController::class, 'update'])->name('admin.account.status');
+
     // Dashboard
     Route::get('/admin/dashboard', [DashboardController::class, 'dashboard'])
         ->name('admin.dashboard');
@@ -122,6 +126,11 @@ Route::middleware('admin')->group(function () {
     Route::get('/teacher/edit/{id}', [TeacherController::class, 'edit'])->name('teacher.edit');
     Route::post('/teacher/update/{id}', [TeacherController::class, 'update'])->name('teacher.update');
     Route::delete('/teacher/delete/{id}', [TeacherController::class, 'delete'])->name('teacher.delete');
+
+
+    // Student Graduation
+    Route::get('/admin/graduation', [StudentGraduationController::class, 'index'])->name('admin.graduation.index');
+    Route::post('/admin/graduation', [StudentGraduationController::class, 'graduate'])->name('admin.graduation.graduate');
 
 
     // Student Management
@@ -276,7 +285,7 @@ Route::middleware('student')->group(function () {
 |--------------------------------------------------------------------------
 */
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'account.active'])->group(function () {
 
     Route::get('/assignment/attachment/{id}/download', [
         AssignmentDownloadController::class,

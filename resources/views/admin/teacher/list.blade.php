@@ -17,6 +17,14 @@
         </div>
     </div>
 
+    @if ($errors->any())
+        <div class="alert alert-danger mt-3">
+            @foreach ($errors->all() as $error)
+                <div>{{ $error }}</div>
+            @endforeach
+        </div>
+    @endif
+
     @if (session('success'))
         <div style="background:#F0FDF4;color:#15803D;border:1px solid #BBF7D0;border-radius:8px;padding:12px 16px;margin-bottom:20px;font-size:14px;">
             {{ session('success') }}
@@ -28,7 +36,14 @@
         <form method="GET" action="{{ route('teacher.list') }}" class="mb-4">
             <div class="row g-2">
 
-                <div class="col-md-5">
+                <div class="col-md-3">
+                    <select name="status" class="form-select" aria-label="Filter teachers by status">
+                        <option value="active" @selected($status === 'active')>Active</option>
+                        <option value="inactive" @selected($status === 'inactive')>Inactive</option>
+                        <option value="all" @selected($status === 'all')>All statuses</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
                     <input
                         type="text"
                         name="search"
@@ -103,7 +118,8 @@
                                 <th>Name</th>
                                 <th>Email</th>
                                 <th>Phone</th>
-                                <th style="width: 140px">Actions</th>
+                                <th>Status</th>
+                                <th style="width: 180px">Actions</th>
                             </tr>
                         </thead>
 
@@ -133,6 +149,10 @@
                                     <td>{{ $teacher->email }}</td>
 
                                     <td>{{ $teacher->phone_number ?? '—' }}</td>
+                                    <td>
+                                        <span class="badge {{ $teacher->status === 'active' ? 'bg-success' : 'bg-warning text-dark' }}">{{ ucfirst($teacher->status ?? 'active') }}</span>
+
+                                    </td>
 
                                     <td>
                                         <a

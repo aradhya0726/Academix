@@ -16,12 +16,27 @@
         <select name="subject_id" class="form-select @error('subject_id') is-invalid @enderror">
             <option value="">Choose subject...</option>
             @foreach ($subjects as $s)
-                <option value="{{ $s->id }}" {{ old('subject_id', $assignment->subject_id ?? '') == $s->id ? 'selected' : '' }}>
+                <option value="{{ $s->id }}" data-class-id="{{ $s->class_id }}" {{ old('subject_id', $assignment->subject_id ?? '') == $s->id ? 'selected' : '' }}>
                     {{ $s->name }} ({{ $s->classroom->faculty->name ?? '' }} / Sem {{ $s->classroom->semester ?? '' }})
                 </option>
             @endforeach
         </select>
         @error('subject_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Enrollment Batch</label>
+        <select name="batch_year" id="assignmentBatchYear" class="form-select @error('batch_year') is-invalid @enderror">
+            <option value="">Choose batch...</option>
+            @foreach ($batchOptions as $batch)
+                <option value="{{ $batch->enrolled_year }}" data-class-id="{{ $batch->class_id }}"
+                    {{ (string) old('batch_year', $assignment->batch_year ?? '') === (string) $batch->enrolled_year ? 'selected' : '' }}>
+                    {{ $batch->enrolled_year }}
+                </option>
+            @endforeach
+        </select>
+        @error('batch_year') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+        <div class="form-text">Only active enrollment batches for the selected subject are available.</div>
     </div>
 
     <div class="mb-3">
@@ -102,3 +117,29 @@
     <button type="submit" class="btn btn-primary">{{ $editing ? 'Update Assignment' : 'Create Assignment' }}</button>
     <a href="{{ route('teacher.assignment.list') }}" class="btn btn-secondary">Cancel</a>
 </form>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const subject = document.querySelector('select[name="subject_id"]');
+    const batch = document.getElementById('assignmentBatchYear');
+    if (!subject || !batch) return;
+
+    function filterBatches() {
+        const selected = subject.options[subject.selectedIndex];
+        const classId = selected ? selected.dataset.classId : '';
+        let selectedStillAvailable = false;
+
+        Array.from(batch.options).forEach(function (option, index) {
+            if (index === 0) return;
+            const visible = option.dataset.classId === classId;
+            option.hidden = !visible;
+            if (visible && option.selected) selectedStillAvailable = true;
+        });
+
+        if (!selectedStillAvailable) batch.value = '';
+    }
+
+    subject.addEventListener('change', filterBatches);
+    filterBatches();
+});
+</script>
