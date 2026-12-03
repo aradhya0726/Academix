@@ -2,14 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\AccountStatusMail;
+use App\Mail\NewUserWelcomeMail;
 use App\Models\ClassModel;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rule;
-use App\Mail\NewUserWelcomeMail;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
+use Throwable;
 
 class StudentController extends Controller
 {
@@ -92,7 +94,10 @@ class StudentController extends Controller
         // Build student query.
         $students = User::with('classroom.faculty')
             ->where('role', 'student')
-            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
+            ->when(
+                $status !== 'all',
+                fn ($query) => $query->where('status', $status)
+            )
 
             // Search by symbol number, name, email, phone or enrolled year.
             ->when($search !== '', function ($query) use ($search) {
@@ -188,7 +193,8 @@ class StudentController extends Controller
                 'required',
                 'string',
                 'max:50',
-                Rule::unique('users', 'symbol_number')->where(fn ($query) => $query->where('role', 'student')),
+                Rule::unique('users', 'symbol_number')
+                    ->where(fn ($query) => $query->where('role', 'student')),
             ],
 
             'email' => 'required|email|unique:users,email',
@@ -267,8 +273,7 @@ class StudentController extends Controller
             Mail::to($user->email)->send(
                 new NewUserWelcomeMail($user, $request->password)
             );
-
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             Log::error('Student welcome email failed.', [
                 'user_id' => $user->id,
                 'exception' => $exception::class,
@@ -339,7 +344,11 @@ class StudentController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $student = User::where('role', 'student')->findOrFail($id);
+        $student = User::where('role', 'student')
+            ->findOrFail($id);
+
+        // Capture the original status BEFORE changing any student data.
+        $oldStatus = $student->status;
 
         $request->validate([
             'name' => 'required|string|max:255',
@@ -365,12 +374,20 @@ class StudentController extends Controller
             'semester' => ['nullable', 'integer', 'min:1', 'max:8', 'required_with:faculty_id'],
 
             // Administrators may change a student's status in either direction.
-            'status' => ['required', Rule::in([User::STATUS_ACTIVE, User::STATUS_INACTIVE, User::STATUS_GRADUATED])],
+            'status' => [
+                'required',
+                Rule::in([
+                    User::STATUS_ACTIVE,
+                    User::STATUS_INACTIVE,
+                    User::STATUS_GRADUATED,
+                ]),
+            ],
 
             'profile_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
         $previousClassId = $student->class_id;
+
         // Preserve the current class unless BOTH replacement values are submitted.
         $newClassId = $student->class_id;
 
@@ -427,6 +444,26 @@ class StudentController extends Controller
 
         // Previous attendance and assignment records remain untouched.
         $student->save();
+
+        // Send an email only when the student's status changes.
+        if (
+            $oldStatus !== $student->status &&
+            filter_var($student->email, FILTER_VALIDATE_EMAIL)
+        ) {
+            try {
+                Mail::to($student->email)->send(
+                    new AccountStatusMail($student, $student->status)
+                );
+            } catch (Throwable $exception) {
+                Log::error('Student status notification email failed.', [
+                    'user_id' => $student->id,
+                    'email' => $student->email,
+                    'old_status' => $oldStatus,
+                    'new_status' => $student->status,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
 
         if ($isPromoted) {
             return redirect()

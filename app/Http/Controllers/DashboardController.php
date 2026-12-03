@@ -325,6 +325,9 @@ class DashboardController extends Controller
             ->orderByDesc('id')
             ->paginate(6, ['*'], 'assignments_page');
 
+        // Total notices authored by this teacher (independent of the recent feed limit).
+        $noticeCreatedCount = Notice::where('user_id', $teacherId)->count();
+
         // Notices visible to teacher
         $notices = Notice::query()
             ->with(['author', 'classroom.faculty'])
@@ -367,6 +370,8 @@ class DashboardController extends Controller
             'assignments' => $assignments,
 
             'notices' => $notices,
+
+            'noticeCreatedCount' => $noticeCreatedCount,
 
             'recentSessions' => $recentSessions,
 

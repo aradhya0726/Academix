@@ -46,7 +46,8 @@
                     'teacher.delete'
                 );
 
-                $usersOpen = $adminActive || $studentActive || $teacherActive;
+                $importActive = request()->routeIs('admin.users.import*');
+                $usersOpen = $adminActive || $studentActive || $teacherActive || $importActive;
 
                 $attendanceOpen = request()->routeIs('admin.attendance.*');
                 $noticesOpen = request()->routeIs('admin.notice.*');
@@ -87,6 +88,10 @@
                 <a href="{{ route('student.list') }}"
                    class="nav-link-sub {{ $studentActive ? 'active' : '' }}">
                     Students
+                </a>
+                <a href="{{ route('admin.users.import') }}"
+                   class="nav-link-sub {{ $importActive ? 'active' : '' }}">
+                    Bulk Import
                 </a>
 
               
@@ -130,7 +135,7 @@
 
                 <a href="{{ route('admin.graduation.index') }}"
                    class="nav-link-sub {{ request()->routeIs('admin.graduation.*') ? 'active' : '' }}">
-                    Graduate Students
+                    Promote Students
                 </a>
             </div>
 

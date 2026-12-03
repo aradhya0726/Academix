@@ -12,37 +12,36 @@ use Illuminate\Support\Facades\Log;
 
 class TeacherController extends Controller
 {
-   public function list(Request $request)
-{
-    $filters = $request->validate([
-        'search' => ['nullable', 'string', 'max:100'],
-        'status' => ['nullable', 'in:active,inactive,all'],
-    ]);
-    $search = $filters['search'] ?? '';
-    $status = $filters['status'] ?? 'active';
+    public function list(Request $request)
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:active,inactive,all'],
+        ]);
 
-    $teachers = User::where('role', 'teacher')
-        ->when($status !== 'all', fn ($query) => $query->where('status', $status))
-        ->when($search, function ($query) use ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', '%' . $search . '%')
-                    ->orWhere('email', 'like', '%' . $search . '%')
-                    ->orWhere('phone_number', 'like', '%' . $search . '%');
-            });
-        })
-        ->orderBy('name', 'asc')
-        ->paginate(10)
-        ->withQueryString();
+        $search = $filters['search'] ?? '';
+        $status = $filters['status'] ?? 'active';
 
-    return view('admin.teacher.list', compact('teachers', 'search', 'status'));
-}
+        $teachers = User::where('role', 'teacher')
+            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
+            ->when($search, function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', '%' . $search . '%')
+                        ->orWhere('email', 'like', '%' . $search . '%')
+                        ->orWhere('phone_number', 'like', '%' . $search . '%');
+                });
+            })
+            ->orderBy('name', 'asc')
+            ->paginate(10)
+            ->withQueryString();
 
+        return view('admin.teacher.list', compact('teachers', 'search', 'status'));
+    }
 
     public function add()
     {
         return view('admin.teacher.add');
     }
-
 
     public function insert(Request $request)
     {
@@ -58,7 +57,6 @@ class TeacherController extends Controller
             'profile_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
-
         $user = new User();
 
         $user->name = trim($request->name);
@@ -68,36 +66,33 @@ class TeacherController extends Controller
         $user->role = 'teacher';
         $user->status = User::STATUS_ACTIVE;
 
-
-        // Upload profile image
+        // Upload profile image to public/uploads/profile.
         if ($request->hasFile('profile_image')) {
-
             $file = $request->file('profile_image');
 
-            $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+            $filename = time() . '_' . uniqid() . '.' .
+                $file->getClientOriginalExtension();
 
-            $file->move(
-                public_path('uploads/profile'),
-                $filename
-            );
+            $directory = public_path('uploads/profile');
+
+            if (! is_dir($directory)) {
+                mkdir($directory, 0755, true);
+            }
+
+            $file->move($directory, $filename);
 
             $user->photo = $filename;
         }
 
-
-        // Save teacher account
+        // Save teacher account.
         $user->save();
 
-
-        // Send welcome email
+        // Send welcome email.
         try {
-
-           Mail::to($user->email)->send(
-    new NewUserWelcomeMail($user, $request->password)
-);
-
+            Mail::to($user->email)->send(
+                new NewUserWelcomeMail($user, $request->password)
+            );
         } catch (\Throwable $exception) {
-
             Log::error('Teacher welcome email failed.', [
                 'user_id' => $user->id,
                 'exception' => $exception::class,
@@ -113,13 +108,11 @@ class TeacherController extends Controller
                 );
         }
 
-
         return redirect()
             ->route('teacher.list')
             ->with('success', 'New Teacher Added Successfully')
             ->with('email_sent', true);
     }
-
 
     public function edit($id)
     {
@@ -127,7 +120,6 @@ class TeacherController extends Controller
 
         return view('admin.teacher.edit', compact('teacher'));
     }
-
 
     public function update(Request $request, $id)
     {
@@ -145,67 +137,59 @@ class TeacherController extends Controller
             'profile_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
-
         $teacher->name = trim($request->name);
         $teacher->email = trim($request->email);
         $teacher->phone_number = trim($request->phone);
         $teacher->status = $request->input('status');
 
-
-        // Update profile image
+        // Update profile image.
         if ($request->hasFile('profile_image')) {
-
-            // Delete old profile image
-            if (
-                $teacher->photo &&
-                file_exists(public_path('uploads/profile/' . $teacher->photo))
-            ) {
-                unlink(
-                    public_path('uploads/profile/' . $teacher->photo)
-                );
-            }
-
-
             $file = $request->file('profile_image');
 
-            $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+            $filename = time() . '_' . uniqid() . '.' .
+                $file->getClientOriginalExtension();
 
-            $file->move(
-                public_path('uploads/profile'),
-                $filename
-            );
+            $directory = public_path('uploads/profile');
+
+            if (! is_dir($directory)) {
+                mkdir($directory, 0755, true);
+            }
+
+            $file->move($directory, $filename);
+
+            // Delete old image only after new image is uploaded.
+            if (
+                $teacher->photo &&
+                file_exists($directory . '/' . basename($teacher->photo))
+            ) {
+                unlink($directory . '/' . basename($teacher->photo));
+            }
 
             $teacher->photo = $filename;
         }
 
-
         $teacher->save();
-
 
         return redirect()
             ->route('teacher.list')
             ->with('success', 'Teacher updated successfully');
     }
 
-
     public function delete($id)
     {
         $teacher = User::where('role', 'teacher')->findOrFail($id);
 
-
-        // Delete profile image
+        // Delete profile image from public/uploads/profile.
         if (
             $teacher->photo &&
-            file_exists(public_path('uploads/profile/' . $teacher->photo))
+            file_exists(public_path('uploads/profile/' . basename($teacher->photo)))
         ) {
             unlink(
-                public_path('uploads/profile/' . $teacher->photo)
+                public_path('uploads/profile/' . basename($teacher->photo))
             );
         }
 
-
         $teacher->delete();
-
 
         return redirect()
             ->route('teacher.list')

@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Support\Facades\Route;
@@ -20,6 +21,9 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\AccountStatusController;
 use App\Http\Controllers\StudentGraduationController;
+use App\Http\Controllers\UserImportController;
+use App\Http\Controllers\NoticeFileController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -76,7 +80,18 @@ Route::post('/reset/{token}', [AuthController::class, 'PostReset'])
 
 Route::middleware('admin')->group(function () {
 
+    // Bulk user import
+    Route::get('/admin/users/import', [UserImportController::class, 'index'])->name('admin.users.import');
+    Route::get('/admin/users/import/semesters', [UserImportController::class, 'semesters'])->name('admin.users.import.semesters');
+    Route::get('/admin/users/import/template/{role}', [UserImportController::class, 'template'])->name('admin.users.import.template');
+    Route::post('/admin/users/import/preview', [UserImportController::class, 'preview'])->name('admin.users.import.preview');
+    Route::post('/admin/users/import/back', [UserImportController::class, 'returnToUpload'])->name('admin.users.import.back');
+    Route::get('/admin/users/import/errors', [UserImportController::class, 'downloadErrors'])->name('admin.users.import.errors');
+    Route::post('/admin/users/import/confirm', [UserImportController::class, 'confirm'])->name('admin.users.import.confirm');
+
+
     Route::post('/admin/accounts/{role}/{id}/status', [AccountStatusController::class, 'update'])->name('admin.account.status');
+
 
     // Dashboard
     Route::get('/admin/dashboard', [DashboardController::class, 'dashboard'])
@@ -128,9 +143,15 @@ Route::middleware('admin')->group(function () {
     Route::delete('/teacher/delete/{id}', [TeacherController::class, 'delete'])->name('teacher.delete');
 
 
-    // Student Graduation
-    Route::get('/admin/graduation', [StudentGraduationController::class, 'index'])->name('admin.graduation.index');
-    Route::post('/admin/graduation', [StudentGraduationController::class, 'graduate'])->name('admin.graduation.graduate');
+    // Student Promotion and Graduation
+    Route::get('/admin/graduation', [StudentGraduationController::class, 'index'])
+        ->name('admin.graduation.index');
+
+    Route::post('/admin/graduation', [StudentGraduationController::class, 'graduate'])
+        ->name('admin.graduation.graduate');
+
+    Route::post('/admin/students/promote', [StudentGraduationController::class, 'promote'])
+        ->name('admin.students.promote');
 
 
     // Student Management
@@ -163,11 +184,15 @@ Route::middleware('admin')->group(function () {
         'reports'
     ])->name('admin.attendance.reports');
 
+    Route::get('/admin/attendance/reports/export', [
+        AttendanceController::class,
+        'exportFilteredReport'
+    ])->name('admin.attendance.report-export');
+
     Route::get('/admin/attendance/{session}/export', [
         AttendanceController::class,
         'exportReport'
     ])->name('admin.attendance.export');
-
 });
 
 
@@ -207,6 +232,7 @@ Route::middleware('teacher')->group(function () {
     Route::delete('/teacher/assignment/delete/{id}', [TeacherAssignmentController::class, 'delete'])->name('teacher.assignment.delete');
     Route::get('/teacher/assignment/submissions/{id}', [TeacherAssignmentController::class, 'submissions'])->name('teacher.assignment.submissions');
     Route::post('/teacher/assignment/submission/{id}/status', [TeacherAssignmentController::class, 'updateStatus'])->name('teacher.assignment.submission.status');
+    Route::post('/teacher/assignment/submission/{id}/remark', [TeacherAssignmentController::class, 'saveRemark'])->name('teacher.assignment.submission.remark');
 
 
     // Attendance
@@ -224,6 +250,11 @@ Route::middleware('teacher')->group(function () {
         AttendanceController::class,
         'reports'
     ])->name('teacher.attendance.reports');
+
+    Route::get('/teacher/attendance/reports/export', [
+        AttendanceController::class,
+        'exportFilteredReport'
+    ])->name('teacher.attendance.report-export');
 
     Route::get('/teacher/attendance/{session}/export', [
         AttendanceController::class,
@@ -280,13 +311,26 @@ Route::middleware('student')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| Assignment File Downloads / Previews
-| Permissions are checked inside the controller
+| Assignment and Notice File Downloads / Previews
+| Permissions are checked inside their controllers
 |--------------------------------------------------------------------------
 */
 
 Route::middleware(['auth', 'account.active'])->group(function () {
 
+    // Private Notice Images and Attachments
+    Route::get('/notice/{id}/image', [
+        NoticeFileController::class,
+        'image'
+    ])->name('notice.file.image');
+
+    Route::get('/notice/{id}/attachment', [
+        NoticeFileController::class,
+        'attachment'
+    ])->name('notice.file.attachment');
+
+
+    // Assignment attachments and submissions
     Route::get('/assignment/attachment/{id}/download', [
         AssignmentDownloadController::class,
         'attachment'
@@ -307,7 +351,8 @@ Route::middleware(['auth', 'account.active'])->group(function () {
         'submissionPreview'
     ])->name('assignment.submission.preview');
 
-        // Profile & account settings (all roles)
+
+    // Profile & account settings (all roles)
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::get('/account/settings', [ProfileController::class, 'settings'])->name('account.settings');
     Route::post('/account/settings/profile', [ProfileController::class, 'updateProfile'])->name('account.profile.update');

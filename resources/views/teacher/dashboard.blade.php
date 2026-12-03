@@ -7,7 +7,7 @@
 @php
     $classCount = $assignedClasses->count();
     $assignmentCount = $assignments->total();
-    $noticeCount = $notices->count();
+    $noticeCount = $noticeCreatedCount;
     $sessionCount = $recentSessions->count();
 @endphp
 
@@ -610,7 +610,7 @@
             </div>
             <div>
                 <strong>{{ $noticeCount }}</strong>
-                <span>Recent notices</span>
+                <span>Notices created</span>
             </div>
         </div>
 

@@ -57,9 +57,6 @@
                 </div>
             </div>
 
-            @if (session('profile_success'))
-                <div class="alert alert-success py-2">{{ session('profile_success') }}</div>
-            @endif
 
             <form action="{{ route('account.profile.update') }}" method="POST" enctype="multipart/form-data" novalidate>
                 @csrf

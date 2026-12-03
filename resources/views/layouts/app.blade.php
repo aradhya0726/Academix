@@ -661,6 +661,76 @@
         --bs-dropdown-border-color: var(--border);
     }
 
+
+    /* Consistent application form and data-table polish */
+    .content-wrapper .card {
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        box-shadow: var(--shadow-subtle);
+        overflow: hidden;
+    }
+    .content-wrapper .card-header {
+        background: var(--card-bg);
+        border-bottom: 1px solid var(--border);
+        padding: 1rem 1.25rem;
+    }
+    .content-wrapper .card-body { padding: 1.35rem; }
+    .content-wrapper .card-title,
+    .content-wrapper .card-header h3 { color: var(--text-primary); font-weight: 700; }
+    .content-wrapper .form-label {
+        color: var(--text-primary);
+        font-size: .84rem;
+        font-weight: 650;
+        margin-bottom: .42rem;
+    }
+    .content-wrapper .form-control,
+    .content-wrapper .form-select {
+        min-height: 43px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background-color: var(--card-bg);
+        color: var(--text-primary);
+        font-size: .88rem;
+        box-shadow: none;
+        transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .content-wrapper textarea.form-control { min-height: 110px; }
+    .content-wrapper .form-control:focus,
+    .content-wrapper .form-select:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+    }
+    .content-wrapper .form-control::placeholder { color: var(--text-secondary); opacity: .75; }
+    .content-wrapper .btn {
+        border-radius: 9px;
+        font-weight: 650;
+        transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .content-wrapper .btn:not(:disabled):hover { transform: translateY(-1px); }
+    .content-wrapper .table { color: var(--text-primary); }
+    .content-wrapper .table thead th {
+        background: var(--page-bg);
+        color: var(--text-secondary);
+        font-size: .73rem;
+        font-weight: 750;
+        letter-spacing: .035em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        border-bottom-color: var(--border);
+    }
+    .content-wrapper .table td,
+    .content-wrapper .table th { border-color: var(--border); vertical-align: middle; }
+    .content-wrapper .alert { border-radius: 10px; }
+    .content-wrapper .page-title { color: var(--text-primary); font-weight: 750; letter-spacing: -.025em; }
+    html[data-theme="dark"] .content-wrapper .table-light,
+    html[data-theme="dark"] .content-wrapper .table-light th { background: #172235; color: var(--text-secondary); }
+    html[data-theme="dark"] .content-wrapper .form-control,
+    html[data-theme="dark"] .content-wrapper .form-select { color-scheme: dark; }
+    @media (max-width: 575.98px) {
+        .content-wrapper .card-body { padding: 1rem; }
+        .content-wrapper .page-heading h1 { font-size: 1.35rem; }
+    }
+
 </style>
 
 @stack('styles')

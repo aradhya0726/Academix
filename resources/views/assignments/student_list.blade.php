@@ -1,20 +1,53 @@
-
 @extends('layouts.app')
 
 @section('page-title', 'Assignments')
 
 @section('content')
 
+@php
+    $semesterGroups = $assignments->getCollection()
+        ->groupBy(function ($assignment) {
+            return $assignment->classroom?->semester ?? 0;
+        })
+        ->sortKeysDesc();
+@endphp
+
 <div class="content-panel">
 
     {{-- PAGE HEADER --}}
     <div class="mb-4">
         <div class="eyebrow">Academic Work</div>
+
         <h1 class="page-title mb-1">My Assignments</h1>
+
         <p class="text-muted mb-0">
-            View assignments given to your class and track your submissions.
+            View your current and previous-semester assignments and track your submissions.
         </p>
     </div>
+
+    {{-- CURRENT SEMESTER INFORMATION --}}
+    @if($currentSemester)
+        <div class="alert alert-info d-flex align-items-start gap-3 mb-4">
+            <i class="bi bi-info-circle-fill fs-5 mt-1"></i>
+
+            <div>
+                <strong>Current Semester: {{ $currentSemester }}</strong>
+
+                <div class="small mt-1">
+                    Assignments from your current semester are available for submission.
+                    Previous-semester assignments remain available for viewing and downloading,
+                    but cannot be submitted or replaced after promotion.
+                </div>
+            </div>
+        </div>
+    @else
+        <div class="alert alert-warning mb-4">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+
+            Your current class has not been assigned.
+            Assignment access is currently unavailable.
+        </div>
+    @endif
 
     {{-- SUCCESS ALERT --}}
     @if(session('success'))
@@ -44,7 +77,7 @@
             <i class="bi bi-exclamation-circle-fill fs-5 mt-1"></i>
 
             <div>
-                <strong>Submission failed</strong>
+                <strong>Unable to submit assignment</strong>
                 <div>{{ session('error') }}</div>
             </div>
 
@@ -87,7 +120,7 @@
             </h5>
 
             <small class="text-muted">
-                Select a subject to view its assignments.
+                Select a subject to view its assignments across your semesters.
             </small>
         </div>
 
@@ -113,7 +146,7 @@
 
                             @foreach($subjects as $subject)
                                 <option value="{{ $subject->id }}"
-                                    @selected((string)$subjectId === (string)$subject->id)>
+                                    @selected((string) $subjectId === (string) $subject->id)>
                                     {{ $subject->name }}
                                 </option>
                             @endforeach
@@ -169,150 +202,202 @@
 
         </div>
 
-        <div class="card-body p-0">
+        <div class="card-body">
 
             @if($assignments->count())
 
-                <div class="table-responsive">
+                @foreach($semesterGroups as $semester => $semesterAssignments)
 
-                    <table class="table table-hover align-middle mb-0">
+                    @php
+                        $isCurrentSemesterGroup = $currentSemester
+                            && (int) $semester === (int) $currentSemester;
+                    @endphp
 
-                        <thead class="table-light">
-                            <tr>
-                                <th class="ps-3">Assignment</th>
-                                <th>Semester</th>
-                                <th>Subject</th>
-                                <th>Teacher</th>
-                                <th>Due date</th>
-                                <th>Status</th>
-                                <th class="text-end pe-3">Action</th>
-                            </tr>
-                        </thead>
+                    {{-- SEMESTER SECTION --}}
+                    <div class="{{ !$loop->first ? 'mt-4 pt-3 border-top' : '' }}">
 
-                        <tbody>
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
 
-                            @foreach($assignments as $a)
+                            <div>
+                                <h5 class="mb-1">
+                                    @if($semester)
+                                        Semester {{ $semester }}
+                                    @else
+                                        Unassigned Semester
+                                    @endif
+                                </h5>
 
-                                @php
-                                    $submission = $a->submissions->first();
-                                @endphp
+                                <small class="text-muted">
+                                    {{ $semesterAssignments->count() }}
+                                    {{ \Illuminate\Support\Str::plural('assignment', $semesterAssignments->count()) }}
+                                </small>
+                            </div>
 
-                                <tr>
+                            @if($isCurrentSemesterGroup)
+                                <span class="badge bg-success px-3 py-2">
+                                    <i class="bi bi-check-circle me-1"></i>
+                                    Current Semester
+                                </span>
+                            @else
+                                <span class="badge bg-secondary px-3 py-2">
+                                    <i class="bi bi-lock-fill me-1"></i>
+                                    Previous Semester — Read Only
+                                </span>
+                            @endif
 
-                                    {{-- ASSIGNMENT --}}
-                                    <td class="ps-3">
+                        </div>
 
-                                        <div class="fw-semibold">
-                                            {{ $a->title }}
-                                        </div>
+                        @if(!$isCurrentSemesterGroup)
+                            <div class="alert alert-light border d-flex align-items-start gap-2 py-2 mb-3">
+                                <i class="bi bi-lock-fill text-secondary mt-1"></i>
 
-                                        @if($a->attachment)
-                                            <small class="text-muted">
-                                                <i class="bi bi-paperclip me-1"></i>
-                                                Attachment available
-                                            </small>
-                                        @endif
+                                <small class="text-muted">
+                                    You can view assignment details, attachments and your previous submissions.
+                                    Submitting or replacing work is disabled for this semester.
+                                </small>
+                            </div>
+                        @endif
 
-                                    </td>
+                        <div class="table-responsive">
 
-                                    {{-- SEMESTER --}}
-                                    <td>
-                                        @if($a->classroom?->semester)
-                                            <span class="badge bg-info-subtle text-info-emphasis">
-                                                Semester {{ $a->classroom->semester }}
-                                            </span>
-                                        @else
-                                            <span class="text-muted">—</span>
-                                        @endif
-                                    </td>
+                            <table class="table table-hover align-middle mb-0">
 
-                                    {{-- SUBJECT --}}
-                                    <td>
-                                        {{ $a->subject->name ?? '—' }}
-                                    </td>
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Assignment</th>
+                                        <th>Subject</th>
+                                        <th>Teacher</th>
+                                        <th>Due date</th>
+                                        <th>Status</th>
+                                        <th class="text-end">Action</th>
+                                    </tr>
+                                </thead>
 
-                                    {{-- TEACHER --}}
-                                    <td>
-                                        {{ $a->teacher->name ?? '—' }}
-                                    </td>
+                                <tbody>
 
-                                    {{-- DUE DATE --}}
-                                    <td>
+                                    @foreach($semesterAssignments as $a)
 
-                                        <div>
-                                            {{ $a->due_at->format('d M Y') }}
-                                        </div>
+                                        @php
+                                            $submission = $a->submissions->first();
 
-                                        <small class="text-muted">
-                                            {{ $a->due_at->format('h:i A') }}
-                                        </small>
+                                            $canSubmit = (int) $a->class_id ===
+                                                (int) auth()->user()->class_id;
+                                        @endphp
 
-                                    </td>
+                                        <tr>
 
-                                    {{-- SUBMISSION STATUS --}}
-                                    <td>
+                                            {{-- ASSIGNMENT --}}
+                                            <td>
 
-                                        @if($submission)
+                                                <div class="fw-semibold">
+                                                    {{ $a->title }}
+                                                </div>
 
-                                            @if($submission->isLateFor($a))
+                                                @if($a->attachment)
+                                                    <small class="text-muted">
+                                                        <i class="bi bi-paperclip me-1"></i>
+                                                        Attachment available
+                                                    </small>
+                                                @endif
 
-                                                <span class="badge bg-warning text-dark">
-                                                    <i class="bi bi-clock-history me-1"></i>
-                                                    Submitted late
-                                                </span>
+                                            </td>
 
-                                            @else
+                                            {{-- SUBJECT --}}
+                                            <td>
+                                                {{ $a->subject->name ?? '—' }}
+                                            </td>
 
-                                                <span class="badge bg-success">
-                                                    <i class="bi bi-check-circle me-1"></i>
-                                                    Submitted on time
-                                                </span>
+                                            {{-- TEACHER --}}
+                                            <td>
+                                                {{ $a->teacher->name ?? '—' }}
+                                            </td>
 
-                                            @endif
+                                            {{-- DUE DATE --}}
+                                            <td>
 
-                                        @elseif($a->due_at->isPast())
+                                                <div>
+                                                    {{ $a->due_at->format('d M Y') }}
+                                                </div>
 
-                                            <span class="badge bg-danger">
-                                                <i class="bi bi-x-circle me-1"></i>
-                                                Not submitted
-                                            </span>
+                                                <small class="text-muted">
+                                                    {{ $a->due_at->format('h:i A') }}
+                                                </small>
 
-                                        @else
+                                            </td>
 
-                                            <span class="badge bg-secondary">
-                                                <i class="bi bi-hourglass-split me-1"></i>
-                                                Pending
-                                            </span>
+                                            {{-- SUBMISSION STATUS --}}
+                                            <td>
 
-                                        @endif
+                                                @if($submission)
 
-                                    </td>
+                                                    @if($submission->isLateFor($a))
+                                                        <span class="badge bg-warning text-dark">
+                                                            <i class="bi bi-clock-history me-1"></i>
+                                                            Submitted late
+                                                        </span>
+                                                    @else
+                                                        <span class="badge bg-success">
+                                                            <i class="bi bi-check-circle me-1"></i>
+                                                            Submitted on time
+                                                        </span>
+                                                    @endif
 
-                                    {{-- ACTION --}}
-                                    <td class="text-end pe-3">
+                                                @elseif($a->due_at->isPast())
 
-                                        <a href="{{ route('student.assignment.show', $a->id) }}"
-                                           class="btn btn-sm btn-outline-primary">
+                                                    <span class="badge bg-danger">
+                                                        <i class="bi bi-x-circle me-1"></i>
+                                                        Not submitted
+                                                    </span>
 
-                                            Open
-                                            <i class="bi bi-arrow-right ms-1"></i>
+                                                @else
 
-                                        </a>
+                                                    <span class="badge bg-secondary">
+                                                        <i class="bi bi-hourglass-split me-1"></i>
+                                                        Pending
+                                                    </span>
 
-                                    </td>
+                                                @endif
 
-                                </tr>
+                                                @if(!$canSubmit)
+                                                    <div class="mt-1">
+                                                        <small class="text-muted">
+                                                            <i class="bi bi-lock-fill me-1"></i>
+                                                            Read only
+                                                        </small>
+                                                    </div>
+                                                @endif
 
-                            @endforeach
+                                            </td>
 
-                        </tbody>
+                                            {{-- ACTION --}}
+                                            <td class="text-end">
 
-                    </table>
+                                                <a href="{{ route('student.assignment.show', $a->id) }}"
+                                                   class="btn btn-sm btn-outline-primary">
 
-                </div>
+                                                    <i class="bi bi-eye me-1"></i>
+                                                    View
+
+                                                </a>
+
+                                            </td>
+
+                                        </tr>
+
+                                    @endforeach
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                @endforeach
 
                 {{-- PAGINATION --}}
-                <div class="p-3">
+                <div class="mt-4">
 
                     {{ $assignments->links('pagination::bootstrap-5') }}
 
@@ -331,7 +416,7 @@
                     <h5>No assignments found</h5>
 
                     <p class="text-muted mb-3">
-                        There are no assignments matching this subject.
+                        There are no assignments matching your selected subject.
                     </p>
 
                     <a href="{{ route('student.assignment.list') }}"

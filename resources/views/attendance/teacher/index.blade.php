@@ -9,9 +9,9 @@
     use Illuminate\Support\Str;
 
     $indexUrl  = route('teacher.attendance.index');
-    $dateLabel = Carbon::parse($date)->format('d M Y');
-    $today     = Carbon::today()->toDateString();
-    $yesterday = Carbon::yesterday()->toDateString();
+    $dateLabel = \Carbon\Carbon::parse($date)->format('d M Y');
+$today     = \Carbon\Carbon::today()->toDateString();
+$yesterday = \Carbon\Carbon::yesterday()->toDateString();
     $subjectId = request('subject_id');
 
     $recent = (method_exists($sessions, 'getCollection')
@@ -170,7 +170,7 @@
 
     @if(\App\Models\AttendanceSession::isHoliday($date))
         <div class="alert alert-warning">
-            <strong>{{ Carbon::parse($date)->format('l, d M Y') }} is a weekly holiday</strong>
+   <strong>{{ \Carbon\Carbon::parse($date)->format('l, d M Y') }} is a weekly holiday</strong>
             ({{ \App\Models\AttendanceSession::weekendLabel() }}).
             Attendance can't be saved for this date. Please choose a working day.
         </div>

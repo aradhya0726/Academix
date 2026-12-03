@@ -14,9 +14,11 @@ use Throwable;
 class StudentAssignmentController extends Controller
 {
     /**
-     * Classes this student has reached in their current faculty.
-     * enrolled_year is the student's original enrollment batch and does
-     * not change when they are promoted to another semester.
+     * Return all classes in the student's current faculty up to
+     * and including the student's current semester.
+     *
+     * This keeps previous-semester assignments available as
+     * read-only academic history after promotion.
      */
     private function eligibleClassIds($student): array
     {
@@ -37,7 +39,10 @@ class StudentAssignmentController extends Controller
             ->all();
     }
 
-    /** Base assignment scope for the student's own batch and academic path. */
+    /**
+     * Base assignment scope for the student's own batch
+     * and academic path.
+     */
     private function assignmentsForStudent($student)
     {
         $classIds = $this->eligibleClassIds($student);
@@ -51,22 +56,45 @@ class StudentAssignmentController extends Controller
             ->where('created_at', '>=', $student->created_at);
     }
 
-    /** Resolve an assignment only if it belongs to the student's batch and academic path. */
+    /**
+     * Resolve an assignment only if it belongs to the student's
+     * batch and academic path.
+     *
+     * Previous-semester assignments remain accessible for viewing.
+     */
     private function forMyClass($id): Assignment
     {
         $student = Auth::user();
 
-        return Assignment::with(['subject', 'teacher', 'classroom.faculty'])
-            ->whereIn('id', $this->assignmentsForStudent($student)->select('id'))
+        return Assignment::with([
+                'subject',
+                'teacher',
+                'classroom.faculty',
+            ])
+            ->whereIn(
+                'id',
+                $this->assignmentsForStudent($student)->select('id')
+            )
             ->findOrFail($id);
     }
 
-    /** Display current and previous-semester assignments for this student's batch. */
+    /**
+     * Display current and previous-semester assignments.
+     */
     public function index(Request $request)
     {
         $me = Auth::user();
+
+        $currentClass = $me->class_id
+            ? ClassModel::with('faculty')->find($me->class_id)
+            : null;
+
+        $currentSemester = $currentClass?->semester;
+
         $visibleAssignments = $this->assignmentsForStudent($me);
 
+        // Subjects are limited to assignments belonging to this student's
+        // own batch and academic path.
         $subjects = Subject::whereIn(
                 'id',
                 (clone $visibleAssignments)->select('subject_id')
@@ -84,7 +112,10 @@ class StudentAssignmentController extends Controller
                     $query->where('student_id', $me->id);
                 },
             ])
-            ->whereIn('id', (clone $visibleAssignments)->select('id'))
+            ->whereIn(
+                'id',
+                (clone $visibleAssignments)->select('id')
+            )
             ->when($subjectId, function ($query) use ($subjectId, $subjects) {
                 if ($subjects->contains('id', (int) $subjectId)) {
                     $query->where('subject_id', $subjectId);
@@ -92,6 +123,7 @@ class StudentAssignmentController extends Controller
                     $query->whereRaw('1 = 0');
                 }
             })
+            ->orderByDesc('class_id')
             ->orderByDesc('due_at')
             ->paginate(10)
             ->withQueryString();
@@ -99,39 +131,60 @@ class StudentAssignmentController extends Controller
         return view('assignments.student_list', compact(
             'assignments',
             'subjects',
-            'subjectId'
+            'subjectId',
+            'currentClass',
+            'currentSemester'
         ));
     }
 
-    /** Display one current or historical assignment belonging to this batch. */
+    /**
+     * Display assignment details and the student's submission.
+     *
+     * Both current and previous-semester assignments are viewable.
+     */
     public function show($id)
     {
+        $student = Auth::user();
+
         $assignment = $this->forMyClass($id);
-        $currentClass = ClassModel::find(Auth::user()->class_id);
+
+        $currentClass = $student->class_id
+            ? ClassModel::find($student->class_id)
+            : null;
+
         $currentSemester = $currentClass?->semester;
 
         $submission = AssignmentSubmission::where('assignment_id', $assignment->id)
-            ->where('student_id', Auth::id())
+            ->where('student_id', $student->id)
             ->first();
 
-        return view('assignments.student_show', compact('assignment', 'submission', 'currentSemester'));
+        return view('assignments.student_show', compact(
+            'assignment',
+            'submission',
+            'currentSemester'
+        ));
     }
 
     /**
      * Students may submit or replace work only for their current class.
-     * Previous-semester assignments remain readable as academic history.
+     *
+     * Previous-semester assignments remain viewable, but submissions
+     * cannot be created or replaced after promotion.
      */
     public function submit(Request $request, $id)
     {
         $student = Auth::user();
+
         $assignment = $this->forMyClass($id);
 
-        // Enforce this on the server as well as hiding the form in the view.
-        // A promoted student must not replace or newly submit work for an old class.
+        // Server-side restriction: never rely only on hiding the form.
         if ((int) $assignment->class_id !== (int) $student->class_id) {
             return redirect()
-                ->route('student.assignment.list')
-                ->with('error', 'This assignment belongs to a previous semester. Previous-semester submissions are read-only.');
+                ->route('student.assignment.show', $assignment->id)
+                ->with(
+                    'error',
+                    'This assignment belongs to a previous semester. You can view your existing submission, but you cannot submit or replace it after promotion.'
+                );
         }
 
         $request->validate([
@@ -148,17 +201,18 @@ class StudentAssignmentController extends Controller
         ]);
 
         $existing = AssignmentSubmission::where('assignment_id', $assignment->id)
-            ->where('student_id', Auth::id())
+            ->where('student_id', $student->id)
             ->first();
 
         $file = $request->file('file');
+
         $newPath = $file->store('assignments/submissions', 'local');
 
         try {
             AssignmentSubmission::updateOrCreate(
                 [
                     'assignment_id' => $assignment->id,
-                    'student_id' => Auth::id(),
+                    'student_id' => $student->id,
                 ],
                 [
                     'file' => $newPath,
@@ -166,13 +220,18 @@ class StudentAssignmentController extends Controller
                     'note' => $request->input('note'),
                     'submitted_at' => now(),
                     'status_override' => null,
+                    'teacher_remark' => null,
+                    'remarked_at' => null,
                 ]
             );
         } catch (Throwable $exception) {
-           Storage::disk('local')->delete($newPath);
+            Storage::disk('local')->delete($newPath);
+
             throw $exception;
         }
 
+        // Delete the previous uploaded file only after the new submission
+        // has been saved successfully.
         if ($existing && $existing->file && $existing->file !== $newPath) {
             Storage::disk('local')->delete($existing->file);
         }
@@ -182,7 +241,9 @@ class StudentAssignmentController extends Controller
             : 'Your assignment has been submitted successfully.';
 
         return redirect()
-            ->route('student.assignment.list', ['subject_id' => $assignment->subject_id])
+            ->route('student.assignment.list', [
+                'subject_id' => $assignment->subject_id,
+            ])
             ->with('success', $message);
     }
 }

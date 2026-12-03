@@ -1,348 +1,96 @@
 
 @extends('layouts.app')
 
-@section('title', 'Graduate Students')
+@section('title', 'Promote Students')
 
 @section('content')
 
 <style>
-    /* =========================================
-       GRADUATE STUDENTS PAGE
-       ========================================= */
+    .graduation-page .card {
+        border-radius: 12px;
+    }
 
     .graduation-page .card-header {
-        background-color: var(--bs-card-bg, #fff);
-        color: var(--bs-body-color, #212529);
-        border-bottom: 1px solid var(--bs-border-color, #dee2e6);
-    }
-
-    .graduation-page .card-header h5 {
-        color: inherit;
-    }
-
-    .graduation-page .table {
-        margin-bottom: 0;
-    }
-
-    .graduation-page .table th {
-        white-space: nowrap;
+        background: var(--bs-card-bg, #fff);
+        border-bottom: 1px solid var(--bs-border-color);
     }
 
     .graduation-page .form-control,
     .graduation-page .form-select {
-        min-height: 40px;
+        min-height: 42px;
+    }
+
+    .graduation-page .table th {
+        white-space: nowrap;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .graduation-page .table td {
+        vertical-align: middle;
     }
 
     .graduation-page .form-check-input {
         cursor: pointer;
     }
 
-    .graduation-page .form-check-label {
-        cursor: pointer;
+    .graduation-page .action-panel {
+        background: var(--bs-tertiary-bg);
+        border-radius: 10px;
+        padding: 18px;
     }
 
-    /* =========================================
-       DARK MODE
-       ========================================= */
-
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page {
-        color: #e2e8f0;
+    .graduation-page .student-count {
+        font-size: 13px;
+        color: var(--bs-secondary-color);
     }
 
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .card {
-        background-color: #1e293b !important;
-        color: #e2e8f0 !important;
-        border-color: #334155 !important;
+    .graduation-page .empty-state {
+        padding: 45px 15px;
+        text-align: center;
+        color: var(--bs-secondary-color);
     }
 
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .card-header {
-        background-color: #1e293b !important;
-        color: #f8fafc !important;
-        border-color: #334155 !important;
+    [data-bs-theme="dark"] .graduation-page .card-header {
+        background: #1e293b;
     }
 
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .card-header h5,
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page h3 {
-        color: #f8fafc !important;
+    [data-bs-theme="dark"] .graduation-page .action-panel {
+        background: #243247;
     }
 
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page p,
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page label,
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .form-check-label {
-        color: #cbd5e1;
-    }
-
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .text-muted {
-        color: #aab8ca !important;
-    }
-
-    /* Table */
-
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .table {
-        --bs-table-bg: #1e293b;
-        --bs-table-color: #e2e8f0;
-        --bs-table-border-color: #3b4758;
-        --bs-table-hover-bg: #29374a;
-        --bs-table-hover-color: #ffffff;
-        --bs-table-striped-bg: #243247;
-        --bs-table-striped-color: #e2e8f0;
-
-        color: #e2e8f0 !important;
-        background-color: #1e293b !important;
-    }
-
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .table thead th {
-        background-color: #334155 !important;
-        color: #f8fafc !important;
-        border-color: #475569 !important;
-    }
-
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .table tbody td {
-        background-color: transparent;
-        color: #e2e8f0;
-        border-color: #3b4758;
-    }
-
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .table-hover tbody tr:hover td {
-        background-color: #29374a !important;
-        color: #ffffff !important;
-    }
-
-    /* Inputs and dropdowns */
-
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .form-control,
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .form-select {
-        background-color: #111827 !important;
-        color: #f1f5f9 !important;
-        border-color: #475569 !important;
-    }
-
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .form-control::placeholder {
-        color: #94a3b8 !important;
-        opacity: 1;
-    }
-
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .form-select option {
-        background-color: #111827;
-        color: #f1f5f9;
-    }
-
-    /* Checkboxes */
-
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .form-check-input {
-        background-color: #1e293b;
-        border-color: #64748b;
-    }
-
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .form-check-input:checked {
-        background-color: #0d6efd;
-        border-color: #0d6efd;
-    }
-
-    /* Bottom section */
-
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .border-top {
-        border-color: #3b4758 !important;
-    }
-
-    /* Alerts */
-
-    :is(
-        [data-bs-theme="dark"],
-        [data-theme="dark"],
-        body.dark-mode,
-        html.dark-mode,
-        body[data-mode="dark"]
-    ) .graduation-page .alert-info {
-        background-color: #172b45;
-        color: #bfdbfe;
-        border-color: #1e40af;
-    }
-
-    /* Buttons */
-
-    .graduation-page #graduateButton:disabled {
-        cursor: not-allowed;
-        opacity: 0.55;
-    }
-
-    /* Mobile */
-
-    @media (max-width: 767px) {
-        .graduation-page .card-header form {
-            width: 100%;
-        }
-
-        .graduation-page .card-header form .form-control {
-            min-width: 0;
-        }
-
+    @media(max-width:767px) {
         .graduation-page .table {
-            min-width: 650px;
+            min-width: 750px;
         }
     }
 </style>
 
 <div class="container-fluid py-3 graduation-page">
 
-    <!-- Page Heading -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    {{-- Heading --}}
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
-            <h3 class="mb-1">Graduate Students</h3>
+            <h3 class="mb-1">Promote Students</h3>
             <p class="text-muted mb-0">
-                Graduate students by enrolled year and faculty. All semesters are included.
+                Promote students to the next semester or graduate them.
             </p>
         </div>
     </div>
 
-    <!-- Success Message -->
+    {{-- Success --}}
     @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <div class="alert alert-success alert-dismissible fade show">
             {{ session('success') }}
-
-            <button type="button"
-                    class="btn-close"
-                    data-bs-dismiss="alert"
-                    aria-label="Close">
-            </button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     @endif
 
-    <!-- Error Message -->
-    @if(session('error'))
-        <div class="alert alert-danger" role="alert">
-            {{ session('error') }}
-        </div>
-    @endif
-
-    <!-- Validation Errors -->
+    {{-- Errors --}}
     @if($errors->any())
-        <div class="alert alert-danger" role="alert">
-            <div class="fw-semibold mb-1">
-                Please check the following:
-            </div>
-
-            <ul class="mb-0">
+        <div class="alert alert-danger">
+            <strong>Please check the following:</strong>
+            <ul class="mb-0 mt-2">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
@@ -350,177 +98,144 @@
         </div>
     @endif
 
-    <!-- Student Group Selection -->
+    {{-- Filters --}}
     <div class="card border-0 shadow-sm mb-4">
-
         <div class="card-header py-3">
-            <h5 class="mb-0">Choose student group</h5>
+            <h5 class="mb-0">Student Selection Filters</h5>
         </div>
 
         <div class="card-body">
-
             <form method="GET"
                   action="{{ route('admin.graduation.index') }}"
                   class="row g-3 align-items-end">
 
-                <div class="col-md-4">
-                    <label for="enrolled_year" class="form-label fw-semibold">
-                        Enrolled Year / Batch
-                    </label>
+                <div class="col-lg-3 col-md-6">
+                    <label class="form-label fw-semibold">Batch / Enrolled Year</label>
 
-                    <select name="enrolled_year"
-                            id="enrolled_year"
-                            class="form-select"
-                            required>
-
-                        <option value="">Select enrolled year</option>
+                    <select name="enrolled_year" class="form-select" required>
+                        <option value="">Select Batch</option>
 
                         @foreach($enrolledYears as $year)
                             <option value="{{ $year }}"
-                                @selected((string) $enrolledYear === (string) $year)>
+                                @selected((string)$enrolledYear === (string)$year)>
                                 {{ $year }} Batch
                             </option>
                         @endforeach
-
                     </select>
                 </div>
 
-                <div class="col-md-4">
-                    <label for="faculty_id" class="form-label fw-semibold">
-                        Faculty
-                    </label>
+                <div class="col-lg-4 col-md-6">
+                    <label class="form-label fw-semibold">Faculty</label>
 
-                    <select name="faculty_id"
-                            id="faculty_id"
-                            class="form-select"
-                            required>
-
-                        <option value="">Select faculty</option>
+                    <select name="faculty_id" class="form-select" required>
+                        <option value="">Select Faculty</option>
 
                         @foreach($faculties as $faculty)
                             <option value="{{ $faculty->id }}"
-                                @selected((string) $facultyId === (string) $faculty->id)>
+                                @selected((string)$facultyId === (string)$faculty->id)>
                                 {{ $faculty->name }}
                             </option>
                         @endforeach
-
                     </select>
                 </div>
 
-                <div class="col-md-4 d-flex gap-2">
+                <div class="col-lg-3 col-md-6">
+                    <div class="small text-muted border rounded p-2 h-100 d-flex align-items-center">
+                        <i class="bi bi-info-circle me-2"></i>
+                        Current semester is detected automatically from selected students.
+                    </div>
+                </div>
 
-                    <button type="submit" class="btn btn-primary">
-                        Load Students
+                <div class="col-lg-2 col-md-6 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">
+                        <i class="bi bi-funnel me-1"></i> Filter
                     </button>
 
                     <a href="{{ route('admin.graduation.index') }}"
                        class="btn btn-outline-secondary">
                         Reset
                     </a>
-
                 </div>
 
             </form>
-
         </div>
     </div>
 
-    <!-- Eligible Students -->
+    {{-- Student list --}}
     @if($enrolledYear !== null && $facultyId !== null)
 
         <div class="card border-0 shadow-sm">
 
-            <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
 
                 <div>
                     <h5 class="mb-1">Eligible Students</h5>
 
-                    <div class="text-muted small">
+                    <div class="student-count">
                         {{ $students->count() }} student(s)
                         · {{ $enrolledYear }} Batch
                         · {{ optional($faculties->firstWhere('id', $facultyId))->name }}
+                        · All Semesters
                     </div>
                 </div>
 
-                <!-- Search -->
                 <form method="GET"
                       action="{{ route('admin.graduation.index') }}"
                       class="d-flex gap-2">
 
-                    <input type="hidden"
-                           name="enrolled_year"
-                           value="{{ $enrolledYear }}">
-
-                    <input type="hidden"
-                           name="faculty_id"
-                           value="{{ $facultyId }}">
+                    <input type="hidden" name="enrolled_year" value="{{ $enrolledYear }}">
+                    <input type="hidden" name="faculty_id" value="{{ $facultyId }}">
 
                     <input type="search"
                            name="search"
                            value="{{ $search }}"
                            class="form-control"
-                           placeholder="Name, symbol no. or ID"
-                           aria-label="Search students">
+                           placeholder="Search students...">
 
-                    <button type="submit" class="btn btn-outline-primary">
+                    <button class="btn btn-outline-primary" type="submit">
                         Search
                     </button>
-
                 </form>
 
             </div>
 
-            <!-- Graduation Form -->
             <form method="POST"
                   action="{{ route('admin.graduation.graduate') }}"
-                  id="graduationForm">
+                  id="studentActionForm">
 
                 @csrf
 
-                <input type="hidden"
-                       name="enrolled_year"
-                       value="{{ $enrolledYear }}">
+                <input type="hidden" name="enrolled_year" value="{{ $enrolledYear }}">
+                <input type="hidden" name="faculty_id" value="{{ $facultyId }}">
 
-                <input type="hidden"
-                       name="faculty_id"
-                       value="{{ $facultyId }}">
-
-                <!-- Students Table -->
                 <div class="table-responsive">
-
                     <table class="table table-hover align-middle mb-0">
 
-                        <thead>
+                        <thead class="table-light">
                             <tr>
-
-                                <th style="width:48px" class="ps-3">
+                                <th class="ps-3" style="width:50px">
                                     <input type="checkbox"
                                            class="form-check-input"
-                                           id="selectAll"
-                                           aria-label="Select all visible students">
+                                           id="selectAll">
                                 </th>
-
-                                <th>Symbol Number</th>
+                                <th style="width:150px">Symbol Number</th>
                                 <th>Student Name</th>
+                                <th>Faculty</th>
                                 <th>Semester</th>
                                 <th>Batch</th>
                                 <th>Status</th>
-
                             </tr>
                         </thead>
 
                         <tbody>
-
                             @forelse($students as $student)
-
                                 <tr>
-
                                     <td class="ps-3">
                                         <input type="checkbox"
                                                class="form-check-input student-checkbox"
                                                name="student_ids[]"
                                                value="{{ $student->id }}"
-                                               aria-label="Select {{ $student->name }}">
+                                               data-semester="{{ $student->classroom?->semester }}">
                                     </td>
 
                                     <td class="fw-semibold">
@@ -531,117 +246,138 @@
                                         <div class="fw-semibold">
                                             {{ $student->name }}
                                         </div>
-
                                         <div class="small text-muted">
                                             {{ $student->email }}
                                         </div>
                                     </td>
 
                                     <td>
-                                        {{ $student->classroom?->semester
-                                            ? 'Semester ' . $student->classroom->semester
-                                            : '—' }}
+                                        {{ $student->classroom?->faculty?->name ?? '—' }}
                                     </td>
 
                                     <td>
-                                        {{ $student->enrolled_year ?? '—' }}
-                                    </td>
-
-                                    <td>
-                                        @if($student->status === 'active')
-
-                                            <span class="badge bg-success-subtle text-success">
-                                                Active
+                                        @if($student->classroom)
+                                            <span class="badge bg-primary-subtle text-primary">
+                                                Semester {{ $student->classroom->semester }}
                                             </span>
-
                                         @else
-
-                                            <span class="badge bg-secondary-subtle text-secondary">
-                                                Inactive
-                                            </span>
-
+                                            —
                                         @endif
                                     </td>
 
-                                </tr>
+                                    <td>{{ $student->enrolled_year ?? '—' }}</td>
 
-                            @empty
-
-                                <tr>
-                                    <td colspan="6"
-                                        class="text-center py-5 text-muted">
-
-                                        No eligible active or inactive students found
-                                        for this enrolled year and faculty.
-
+                                    <td>
+                                        @if($student->status === 'active')
+                                            <span class="badge bg-success-subtle text-success">
+                                                Active
+                                            </span>
+                                        @else
+                                            <span class="badge bg-secondary-subtle text-secondary">
+                                                Inactive
+                                            </span>
+                                        @endif
                                     </td>
                                 </tr>
-
+                            @empty
+                                <tr>
+                                    <td colspan="7">
+                                        <div class="empty-state">
+                                            <i class="bi bi-people fs-2 d-block mb-2"></i>
+                                            <strong>No students found</strong>
+                                            <div class="small mt-1">
+                                                Try changing your filters or search.
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
                             @endforelse
-
                         </tbody>
 
                     </table>
-
                 </div>
 
-                <!-- Graduation Actions -->
+                {{-- Actions --}}
                 @if($students->isNotEmpty())
 
-                    <div class="border-top p-3">
+                    <div class="card-body border-top">
 
-                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
 
-                            <div class="d-flex align-items-center gap-2">
-
-                                <span class="text-muted small" id="selectedCount">
-                                    0 selected
-                                </span>
+                            <div class="d-flex flex-wrap align-items-center gap-3">
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-primary"
+                                        id="selectAllButton">
+                                    Select All
+                                </button>
 
                                 <button type="button"
                                         class="btn btn-sm btn-outline-secondary"
-                                        id="clearSelection">
+                                        id="deselectAllButton">
                                     Deselect All
                                 </button>
 
-                            </div>
-
-                            <div class="d-flex flex-wrap align-items-center gap-3">
-
-                                <label class="form-check mb-0">
-
-                                    <input type="checkbox"
-                                           class="form-check-input"
-                                           name="confirmation"
-                                           value="1"
-                                           required>
-
-                                    <span class="form-check-label small">
-                                        I confirm graduation for the selected students.
-                                    </span>
-
-                                </label>
-
-                                <button type="submit"
-                                        class="btn btn-warning"
-                                        id="graduateButton"
-                                        disabled>
-
-                                    <i class="bi bi-mortarboard-fill me-1"></i>
-                                    Graduate Selected
-
-                                </button>
-
+                                <span class="student-count" id="selectedCount">
+                                    0 students selected
+                                </span>
                             </div>
 
                         </div>
 
-                        <p class="small text-muted mt-2 mb-0">
-                            Graduation only changes the account status.
-                            Attendance, assignment submissions, and all other
-                            academic history are retained.
-                        </p>
+                        <div class="action-panel">
 
+                            <div class="row g-3 align-items-end">
+
+                                <div class="col-lg-4 col-md-6">
+                                    <label class="form-label fw-semibold">
+                                        Action
+                                    </label>
+
+                                    <select id="actionType" class="form-select">
+                                        <option value="promote">Promote to Next Semester</option>
+                                        <option value="graduate">Graduate Students</option>
+                                    </select>
+                                </div>
+
+                                <div class="col-lg-4 col-md-6" id="promotionInfo">
+                                    <label class="form-label fw-semibold">
+                                        Destination Semester
+                                    </label>
+
+                                    <div class="form-control bg-body-tertiary">
+                                        Select students from one semester to calculate the destination.
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-4 col-md-6">
+                                    <button type="submit"
+                                            class="btn btn-primary w-100"
+                                            id="actionButton"
+                                            disabled>
+                                        Promote Selected Students
+                                    </button>
+                                </div>
+
+                            </div>
+
+                            <div class="form-check mt-3">
+                                <input type="checkbox"
+                                       class="form-check-input"
+                                       id="confirmation"
+                                       name="confirmation"
+                                       value="1"
+                                       required>
+
+                                <label class="form-check-label" for="confirmation">
+                                    I confirm this action for the selected students.
+                                </label>
+                            </div>
+
+                            <div class="small text-muted mt-2" id="actionDescription">
+                                Selected students will be moved to the immediately next semester.
+                            </div>
+
+                        </div>
                     </div>
 
                 @endif
@@ -652,138 +388,190 @@
 
     @else
 
-        <div class="alert alert-info">
-
-            Select an enrolled year and faculty, then choose
-            <strong>Load Students</strong>.
-
-            Students from every semester and batch group within that
-            enrolled year and faculty will be included.
-
+        <div class="card border-0 shadow-sm">
+            <div class="card-body empty-state">
+                <i class="bi bi-funnel fs-1 d-block mb-3"></i>
+                <h5>Select your filters</h5>
+                <p class="mb-0">
+                    Choose a batch and faculty to display eligible students.
+                </p>
+            </div>
         </div>
 
     @endif
 
 </div>
 
-<!-- =========================================
-     GRADUATION SELECTION SCRIPT
-     ========================================= -->
-
-@if($enrolledYear !== null && $facultyId !== null && $students->isNotEmpty())
-
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
-    const selectAll = document.getElementById('selectAll');
+    const form = document.getElementById('studentActionForm');
+
+    if (!form) return;
 
     const checkboxes = Array.from(
         document.querySelectorAll('.student-checkbox')
     );
 
+    const selectAll = document.getElementById('selectAll');
+    const selectAllButton = document.getElementById('selectAllButton');
+    const deselectAllButton = document.getElementById('deselectAllButton');
     const selectedCount = document.getElementById('selectedCount');
 
-    const graduateButton = document.getElementById('graduateButton');
+    const actionType = document.getElementById('actionType');
+    const actionButton = document.getElementById('actionButton');
+    const confirmation = document.getElementById('confirmation');
+    const actionDescription = document.getElementById('actionDescription');
 
-    const clearButton = document.getElementById('clearSelection');
+    const promotionInfo = document.getElementById('promotionInfo');
 
-    const form = document.getElementById('graduationForm');
+    const graduationUrl = @json(route('admin.graduation.graduate'));
+    const promotionUrl = @json(route('admin.students.promote'));
 
+    const activeSemesters = @json($activeNextSemesters);
+    const maximumSemester = 8;
 
-    // Update selection count and button state
     function refreshSelection() {
 
-        const selected = checkboxes.filter(
-            (checkbox) => checkbox.checked
-        ).length;
+        const selected = checkboxes.filter(box => box.checked).length;
 
-        selectedCount.textContent = selected + ' selected';
+        selectedCount.textContent = selected + ' student(s) selected';
 
-        graduateButton.disabled = selected === 0;
+        selectAll.checked = selected > 0 && selected === checkboxes.length;
+        selectAll.indeterminate = selected > 0 && selected < checkboxes.length;
 
-        selectAll.checked =
-            checkboxes.length > 0 &&
-            selected === checkboxes.length;
-
-        selectAll.indeterminate =
-            selected > 0 &&
-            selected < checkboxes.length;
-
+        updateAction();
     }
 
+    function updateAction() {
 
-    // Select all students
+        const selectedBoxes = checkboxes.filter(box => box.checked);
+        const selected = selectedBoxes.length > 0;
+        const promoting = actionType.value === 'promote';
+
+        if (promoting) {
+
+            form.action = promotionUrl;
+            promotionInfo.style.display = '';
+            actionButton.textContent = 'Promote Selected Students';
+
+            const semesters = [...new Set(selectedBoxes
+                .map(box => Number(box.dataset.semester))
+                .filter(Number.isFinite))];
+
+            if (!selected) {
+                promotionInfo.querySelector('.form-control').textContent =
+                    'Select students to detect the destination semester.';
+                actionDescription.textContent =
+                    'The system will detect the current semester from your selection.';
+                actionButton.disabled = true;
+            } else if (semesters.length !== 1) {
+                promotionInfo.querySelector('.form-control').textContent =
+                    'Mixed semesters selected';
+                actionDescription.textContent =
+                    'Select students from one semester at a time. Deselect students from other semesters.';
+                actionButton.disabled = true;
+            } else {
+                const currentSemester = semesters[0];
+                const nextSemester = currentSemester + 1;
+                const semesterValid = nextSemester <= maximumSemester;
+                const nextClassAvailable = activeSemesters.includes(nextSemester);
+
+                promotionInfo.querySelector('.form-control').textContent = semesterValid
+                    ? 'Semester ' + currentSemester + ' → Semester ' + nextSemester
+                    : 'Final semester — promotion unavailable';
+
+                actionDescription.textContent = semesterValid
+                    ? (nextClassAvailable
+                        ? 'The selected students will be promoted from Semester ' + currentSemester + ' to Semester ' + nextSemester + '.'
+                        : 'The active Semester ' + nextSemester + ' class does not exist for this faculty. Create or activate it first.')
+                    : 'Students in the final semester cannot be promoted. Use Graduate Students instead.';
+
+                actionButton.disabled = !semesterValid || !nextClassAvailable;
+            }
+
+        } else {
+
+            form.action = graduationUrl;
+
+            promotionInfo.style.display = 'none';
+
+            actionButton.textContent = 'Graduate Selected Students';
+
+            actionDescription.textContent =
+                'Graduated students will no longer be able to log in. Their academic records will be preserved.';
+
+            actionButton.disabled = !selected;
+        }
+    }
+
     selectAll.addEventListener('change', function () {
 
-        checkboxes.forEach((checkbox) => {
-            checkbox.checked = selectAll.checked;
+        checkboxes.forEach(box => {
+            box.checked = selectAll.checked;
         });
 
         refreshSelection();
-
     });
 
+    selectAllButton.addEventListener('click', function () {
 
-    // Individual student selection
-    checkboxes.forEach((checkbox) => {
-
-        checkbox.addEventListener('change', refreshSelection);
-
-    });
-
-
-    // Deselect all students
-    clearButton.addEventListener('click', function () {
-
-        checkboxes.forEach((checkbox) => {
-            checkbox.checked = false;
+        checkboxes.forEach(box => {
+            box.checked = true;
         });
 
-        selectAll.checked = false;
-
         refreshSelection();
-
     });
 
+    deselectAllButton.addEventListener('click', function () {
 
-    // Graduation form validation and confirmation
+        checkboxes.forEach(box => {
+            box.checked = false;
+        });
+
+        refreshSelection();
+    });
+
+    checkboxes.forEach(box => {
+        box.addEventListener('change', refreshSelection);
+    });
+
+    actionType.addEventListener('change', function () {
+
+        confirmation.checked = false;
+
+        updateAction();
+    });
+
     form.addEventListener('submit', function (event) {
 
-        const selected = checkboxes.filter(
-            (checkbox) => checkbox.checked
-        ).length;
-
+        const selected = checkboxes.filter(box => box.checked).length;
 
         if (selected === 0) {
-
             event.preventDefault();
-
             alert('Please select at least one student.');
-
             return;
-
         }
 
-
-        if (!confirm(
-            'Are you sure you want to graduate ' +
-            selected +
-            ' selected student(s)? This will change their account status to Graduated. Their academic history will be preserved.'
-        )) {
-
+        if (!confirmation.checked) {
             event.preventDefault();
-
+            alert('Please confirm this action first.');
+            return;
         }
 
+        const promoting = actionType.value === 'promote';
+
+        const message = promoting
+            ? 'Are you sure you want to promote ' + selected + ' student(s) to the next semester?'
+            : 'Are you sure you want to graduate ' + selected + ' student(s)? This will disable their student login.';
+
+        if (!confirm(message)) {
+            event.preventDefault();
+        }
     });
 
-
-    // Initialize selection state
     refreshSelection();
-
 });
 </script>
-
-@endif
 
 @endsection

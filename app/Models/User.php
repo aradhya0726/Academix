@@ -74,16 +74,21 @@ class User extends Authenticatable
         return self::ROLE_DASHBOARDS[$this->role] ?? null;
     }
 
-    /** Public URL of the saved profile photo. */
+    /**
+     * Return the public URL of the saved profile photo.
+     * Photos are stored in public/uploads/profile.
+     */
     public function photoUrl(): ?string
     {
         if (! $this->photo) {
             return null;
         }
 
-        $path = 'uploads/profile/' . basename($this->photo);
+        $path = public_path('uploads/profile/' . $this->photo);
 
-        return file_exists(public_path($path)) ? asset($path) : null;
+        return file_exists($path)
+            ? asset('uploads/profile/' . $this->photo)
+            : null;
     }
 
     /** Fallback avatar text. */

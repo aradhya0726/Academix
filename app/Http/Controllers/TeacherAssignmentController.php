@@ -10,7 +10,6 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -32,11 +31,14 @@ class TeacherAssignmentController extends Controller
      * Return the available enrollment years for the teacher's subjects.
      * Only batches with at least one active student can receive new work.
      */
-    private function batchOptions($subjects, ?int $includeClassId = null, ?int $includeYear = null)
-    {
+    private function batchOptions(
+        $subjects,
+        ?int $includeClassId = null,
+        ?int $includeYear = null
+    ) {
         $classIds = $subjects->pluck('class_id')->unique()->values();
 
-        if ($includeClassId && !$classIds->contains($includeClassId)) {
+        if ($includeClassId && ! $classIds->contains($includeClassId)) {
             $classIds->push($includeClassId);
         }
 
@@ -53,10 +55,17 @@ class TeacherAssignmentController extends Controller
 
         // Keep the saved batch selectable when editing an older assignment,
         // even if that batch no longer has active students.
-        if ($includeClassId && $includeYear && !$options->contains(function ($row) use ($includeClassId, $includeYear) {
-            return (int) $row->class_id === $includeClassId
-                && (int) $row->enrolled_year === $includeYear;
-        })) {
+        if (
+            $includeClassId &&
+            $includeYear &&
+            ! $options->contains(function ($row) use (
+                $includeClassId,
+                $includeYear
+            ) {
+                return (int) $row->class_id === $includeClassId
+                    && (int) $row->enrolled_year === $includeYear;
+            })
+        ) {
             $options->push((object) [
                 'class_id' => $includeClassId,
                 'enrolled_year' => $includeYear,
@@ -69,8 +78,10 @@ class TeacherAssignmentController extends Controller
     /**
      * Ensure the selected batch belongs to the selected subject's class.
      */
-    private function validateBatchForClass(int $classId, int $batchYear): void
-    {
+    private function validateBatchForClass(
+        int $classId,
+        int $batchYear
+    ): void {
         $exists = User::query()
             ->where('role', 'student')
             ->where('status', User::STATUS_ACTIVE)
@@ -78,7 +89,7 @@ class TeacherAssignmentController extends Controller
             ->where('enrolled_year', $batchYear)
             ->exists();
 
-        if (!$exists) {
+        if (! $exists) {
             throw ValidationException::withMessages([
                 'batch_year' => 'The selected batch has no active students in this subject class.',
             ]);
@@ -233,7 +244,11 @@ class TeacherAssignmentController extends Controller
             ->findOrFail($data['subject_id']);
 
         $batchYear = (int) $data['batch_year'];
-        $this->validateBatchForClass((int) $subject->class_id, $batchYear);
+
+        $this->validateBatchForClass(
+            (int) $subject->class_id,
+            $batchYear
+        );
 
         $payload = [
             'subject_id' => $subject->id,
@@ -254,9 +269,9 @@ class TeacherAssignmentController extends Controller
                 $file = $request->file('attachment');
 
                 $uploadedFile = $file->store(
-    'assignments/files',
-    'local'
-);
+                    'assignments/files',
+                    'local'
+                );
 
                 $payload['attachment'] = $uploadedFile;
                 $payload['attachment_name'] =
@@ -312,7 +327,11 @@ class TeacherAssignmentController extends Controller
             ->findOrFail($data['subject_id']);
 
         $batchYear = (int) $data['batch_year'];
-        $this->validateBatchForClass((int) $subject->class_id, $batchYear);
+
+        $this->validateBatchForClass(
+            (int) $subject->class_id,
+            $batchYear
+        );
 
         $payload = [
             'subject_id' => $subject->id,
@@ -333,9 +352,9 @@ class TeacherAssignmentController extends Controller
                 $file = $request->file('attachment');
 
                 $newAttachment = $file->store(
-    'assignments/files',
-    'local'
-);
+                    'assignments/files',
+                    'local'
+                );
 
                 $payload['attachment'] = $newAttachment;
                 $payload['attachment_name'] =
@@ -406,8 +425,7 @@ class TeacherAssignmentController extends Controller
 
         abort_unless(
             $submission->assignment &&
-            (int) $submission->assignment->teacher_id ===
-            (int) Auth::id(),
+            (int) $submission->assignment->teacher_id === (int) Auth::id(),
             403
         );
 
@@ -424,9 +442,50 @@ class TeacherAssignmentController extends Controller
                 : $data['status'],
         ]);
 
-        return back()->with(
-            'success',
-            'Submission status updated.'
+        // Return to the same assignment's submissions page without old pagination.
+        return redirect()
+            ->route('teacher.assignment.submissions', [
+                'id' => $submission->assignment->id,
+            ])
+            ->with('success', 'Submission status updated.');
+    }
+
+    /**
+     * Add or update feedback for a student's submitted assignment.
+     */
+    public function saveRemark(Request $request, $id)
+    {
+        $submission = AssignmentSubmission::with('assignment')
+            ->findOrFail($id);
+
+        // Only the teacher who owns the assignment may add or edit its remark.
+        abort_unless(
+            $submission->assignment &&
+            (int) $submission->assignment->teacher_id === (int) Auth::id(),
+            403
         );
+
+        $data = $request->validate([
+            'teacher_remark' => [
+                'required',
+                'string',
+                'max:5000',
+            ],
+        ], [
+            'teacher_remark.required' => 'Please enter a remark before saving.',
+            'teacher_remark.max' => 'The remark cannot exceed 5000 characters.',
+        ]);
+
+        $submission->update([
+            'teacher_remark' => trim($data['teacher_remark']),
+            'remarked_at' => now(),
+        ]);
+
+        // Return to the same assignment's submissions page without old pagination.
+        return redirect()
+            ->route('teacher.assignment.submissions', [
+                'id' => $submission->assignment->id,
+            ])
+            ->with('success', 'Assignment remark saved successfully.');
     }
 }

@@ -9,11 +9,15 @@ class AssignmentSubmission extends Model
 {
     protected $fillable = [
         'assignment_id', 'student_id', 'file', 'file_name', 'note', 'submitted_at', 'status_override',
+        'teacher_remark', 'remarked_at',
     ];
 
     protected function casts(): array
     {
-        return ['submitted_at' => 'datetime'];
+        return [
+            'submitted_at' => 'datetime',
+            'remarked_at' => 'datetime',
+        ];
     }
 
     public function assignment(): BelongsTo

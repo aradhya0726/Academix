@@ -10,16 +10,16 @@ use Illuminate\Support\Facades\Auth;
 class FacultyController extends Controller
 {
     public function list(Request $request)
-    {
-        $faculties = Faculty::query()
-            ->when($request->filled('search'), fn ($q) => $q->where('name', 'like', '%' . $request->search . '%'))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
-            ->latest()
-            ->paginate(10)
-            ->withQueryString();
+{
+    $faculties = Faculty::query()
+        ->when($request->filled('search'), fn ($q) => $q->where('name', 'like', '%' . $request->search . '%'))
+        ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
+        ->orderBy('name', 'asc')
+        ->paginate(10)
+        ->withQueryString();
 
-        return view('admin.faculty.list', compact('faculties'));
-    }
+    return view('admin.faculty.list', compact('faculties'));
+}
 
     public function add()
     {

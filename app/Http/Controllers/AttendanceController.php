@@ -43,8 +43,6 @@ class AttendanceController extends Controller
 
         $date = $validated['date'] ?? now()->toDateString();
 
-        // Include currently assigned subjects and subjects from
-        // this teacher's own saved sessions.
         $historicalSubjectIds = AttendanceSession::query()
             ->where('teacher_id', $teacherId)
             ->select('subject_id');
@@ -379,16 +377,12 @@ class AttendanceController extends Controller
             }
         });
 
-        return redirect()
-            ->route('teacher.attendance.index', [
-                'subject_id' => $subject->id,
-                'batch_year' => $batchYear,
-                'date' => $data['attendance_date'],
-            ])
-            ->with(
-                'success',
-                'Attendance saved successfully for the selected batch.'
-            );
+       return redirect()
+    ->route('teacher.attendance.index')
+    ->with(
+        'success',
+        'Attendance saved successfully.'
+    );
     }
 
     // ==========================================
@@ -399,32 +393,40 @@ class AttendanceController extends Controller
     {
         $student = Auth::user();
 
-        $from = $request->input(
-            'from',
-            now()->startOfMonth()->toDateString()
-        );
+        $validated = $request->validate([
+            'from' => [
+                'nullable',
+                'date_format:Y-m-d',
+                'before_or_equal:today',
+            ],
+            'to' => [
+                'nullable',
+                'date_format:Y-m-d',
+                'before_or_equal:today',
+                'after_or_equal:from',
+            ],
+        ], [
+            'from.before_or_equal' =>
+                'The start date cannot be in the future.',
+            'to.before_or_equal' =>
+                'The end date cannot be in the future.',
+            'to.after_or_equal' =>
+                'The end date must be the same as or later than the start date.',
+        ]);
 
-        $to = $request->input(
-            'to',
-            now()->toDateString()
-        );
+        $from = $validated['from']
+            ?? now()->startOfMonth()->toDateString();
 
-        abort_if(
-            $from > $to,
-            422,
-            'The start date must be before the end date.'
-        );
+        $to = $validated['to']
+            ?? now()->toDateString();
 
-        $sessions = AttendanceSession::with([
-            'subject',
-            'records' => fn ($query) =>
-                $query->where('student_id', $student->id),
-        ])
-            ->whereHas(
-                'records',
-                fn ($query) =>
-                    $query->where('student_id', $student->id)
-            )
+        // Only retrieve attendance from the student's current class.
+        $sessions = $this->studentAttendanceQuery($student)
+            ->with([
+                'subject',
+                'records' => fn ($query) =>
+                    $query->where('student_id', $student->id),
+            ])
             ->whereDate('attendance_date', '>=', $from)
             ->whereDate('attendance_date', '<=', $to)
             ->orderByDesc('attendance_date')
@@ -446,6 +448,12 @@ class AttendanceController extends Controller
         $percentage = $stats['rate'] ?? 0;
         $minimum = AttendanceRecord::threshold();
 
+        $currentClass = $student->class_id
+            ? ClassModel::find($student->class_id)
+            : null;
+
+        $currentSemester = $currentClass?->semester;
+
         return view('attendance.student.index', compact(
             'sessions',
             'from',
@@ -458,7 +466,9 @@ class AttendanceController extends Controller
             'attended',
             'marked',
             'percentage',
-            'minimum'
+            'minimum',
+            'currentClass',
+            'currentSemester'
         ));
     }
 
@@ -472,28 +482,37 @@ class AttendanceController extends Controller
         $student = Auth::user();
 
         $data = $request->validate([
-            'from' => ['required', 'date_format:Y-m-d'],
+            'from' => [
+                'required',
+                'date_format:Y-m-d',
+                'before_or_equal:today',
+            ],
             'to' => [
                 'required',
                 'date_format:Y-m-d',
+                'before_or_equal:today',
                 'after_or_equal:from',
             ],
+        ], [
+            'from.before_or_equal' =>
+                'The start date cannot be in the future.',
+            'to.before_or_equal' =>
+                'The end date cannot be in the future.',
+            'to.after_or_equal' =>
+                'The end date must be the same as or later than the start date.',
         ]);
 
         $from = $data['from'];
         $to = $data['to'];
 
-        $sessions = AttendanceSession::with([
-            'subject',
-            'classroom.faculty',
-            'records' => fn ($query) =>
-                $query->where('student_id', $student->id),
-        ])
-            ->whereHas(
-                'records',
-                fn ($query) =>
-                    $query->where('student_id', $student->id)
-            )
+        // Export only current-class attendance.
+        $sessions = $this->studentAttendanceQuery($student)
+            ->with([
+                'subject',
+                'classroom.faculty',
+                'records' => fn ($query) =>
+                    $query->where('student_id', $student->id),
+            ])
             ->whereDate('attendance_date', '>=', $from)
             ->whereDate('attendance_date', '<=', $to)
             ->orderBy('attendance_date')
@@ -501,14 +520,19 @@ class AttendanceController extends Controller
             ->get();
 
         if ($sessions->isEmpty()) {
-            return back()->with(
-                'error',
-                'No attendance was recorded between '
-                . Carbon::parse($from)->format('d M Y')
-                . ' and '
-                . Carbon::parse($to)->format('d M Y')
-                . '. Choose a wider date range.'
-            );
+            return redirect()
+                ->route('student.attendance.index', [
+                    'from' => $from,
+                    'to' => $to,
+                ])
+                ->with(
+                    'error',
+                    'No attendance was recorded for your current semester between '
+                    . Carbon::parse($from)->format('d M Y')
+                    . ' and '
+                    . Carbon::parse($to)->format('d M Y')
+                    . '. Previous-semester attendance is locked.'
+                );
         }
 
         $filename = "attendance-{$from}-to-{$to}.csv";
@@ -562,33 +586,42 @@ class AttendanceController extends Controller
         $student = Auth::user();
 
         $data = $request->validate([
-            'date' => ['required', 'date_format:Y-m-d'],
+            'date' => [
+                'required',
+                'date_format:Y-m-d',
+                'before_or_equal:today',
+            ],
+        ], [
+            'date.before_or_equal' =>
+                'You cannot export attendance for a future date.',
         ]);
 
         $date = $data['date'];
 
-        $sessions = AttendanceSession::with([
-            'subject',
-            'classroom.faculty',
-            'records' => fn ($query) =>
-                $query->where('student_id', $student->id),
-        ])
-            ->whereHas(
-                'records',
-                fn ($query) =>
-                    $query->where('student_id', $student->id)
-            )
+        // Export only current-class attendance.
+        $sessions = $this->studentAttendanceQuery($student)
+            ->with([
+                'subject',
+                'classroom.faculty',
+                'records' => fn ($query) =>
+                    $query->where('student_id', $student->id),
+            ])
             ->whereDate('attendance_date', $date)
             ->orderBy('subject_id')
             ->get();
 
         if ($sessions->isEmpty()) {
-            return back()->with(
-                'error',
-                'No attendance was recorded for '
-                . Carbon::parse($date)->format('d M Y')
-                . '. Pick a day that had classes.'
-            );
+            return redirect()
+                ->route('student.attendance.index', [
+                    'from' => $date,
+                    'to' => $date,
+                ])
+                ->with(
+                    'error',
+                    'No attendance was recorded for your current semester on '
+                    . Carbon::parse($date)->format('d M Y')
+                    . '. Previous-semester attendance is locked.'
+                );
         }
 
         $filename = "attendance-{$date}.csv";
@@ -639,10 +672,15 @@ class AttendanceController extends Controller
     public function exportReport(
         Request $request,
         AttendanceSession $session
-    ): StreamedResponse {
+    ): StreamedResponse|RedirectResponse {
+        $user = Auth::user();
+
         abort_unless(
-            Auth::user()->role === 'admin'
-            || (int) $session->teacher_id === (int) Auth::id(),
+            $user->role === 'admin'
+            || (
+                $user->role === 'teacher'
+                && (int) $session->teacher_id === (int) $user->id
+            ),
             403
         );
 
@@ -651,6 +689,13 @@ class AttendanceController extends Controller
             'classroom.faculty',
             'records.student',
         ]);
+
+        if ($session->records->isEmpty()) {
+            return back()->with(
+                'error',
+                'No attendance records are available for this session.'
+            );
+        }
 
         $facultyName = $session->classroom->faculty->name ?? 'faculty';
         $semester = $session->classroom->semester ?? 'unknown';
@@ -723,13 +768,47 @@ class AttendanceController extends Controller
     // ADMIN / TEACHER: EXPORT FILTERED REPORT
     // ==========================================
 
-    public function exportFilteredReport(Request $request): StreamedResponse
-    {
+    public function exportFilteredReport(
+        Request $request
+    ): StreamedResponse|RedirectResponse {
+        // Determine the correct report page.
+        $reportRoute = $request->routeIs('admin.attendance.report-export')
+            ? 'admin.attendance.reports'
+            : 'teacher.attendance.reports';
+
+        // Check whether at least one filter has been selected.
+        $hasSelectedFilters = $request->filled('faculty_id')
+            || $request->filled('semester')
+            || $request->filled('batch_year')
+            || $request->filled('subject_id')
+            || $request->filled('from')
+            || $request->filled('to');
+
+        // Prevent downloading before generating a report.
+        if (!$request->boolean('generate_report')) {
+            return redirect()
+                ->route($reportRoute, $request->query())
+                ->with('error', 'Please generate the attendance report before downloading.');
+        }
+
+        // Require at least one filter.
+        if (!$hasSelectedFilters) {
+            return redirect()
+                ->route($reportRoute)
+                ->with('error', 'Please select at least one filter before downloading the attendance report.');
+        }
+
         $filters = $request->validate([
-            'from' => ['nullable', 'date_format:Y-m-d'],
+            'generate_report' => ['required', 'accepted'],
+            'from' => [
+                'nullable',
+                'date_format:Y-m-d',
+                'before_or_equal:today',
+            ],
             'to' => [
                 'nullable',
                 'date_format:Y-m-d',
+                'before_or_equal:today',
                 'required_with:from',
                 'after_or_equal:from',
             ],
@@ -750,10 +829,22 @@ class AttendanceController extends Controller
                 'exists:subject,id',
             ],
             'batch_year' => ['nullable', 'string', 'max:20'],
+        ], [
+            'from.before_or_equal' =>
+                'The start date cannot be in the future.',
+            'to.before_or_equal' =>
+                'The end date cannot be in the future.',
+            'to.after_or_equal' =>
+                'The end date must be the same as or later than the start date.',
         ]);
 
         $user = Auth::user();
         $isAdmin = $user->role === 'admin';
+
+        abort_unless(
+            $isAdmin || $user->role === 'teacher',
+            403
+        );
 
         $query = AttendanceSession::query()
             ->with([
@@ -761,7 +852,8 @@ class AttendanceController extends Controller
                 'classroom.faculty',
                 'teacher',
                 'records.student',
-            ]);
+            ])
+            ->whereHas('records');
 
         // Teachers may export only their own sessions.
         if (!$isAdmin) {
@@ -788,7 +880,7 @@ class AttendanceController extends Controller
             });
         }
 
-        // Validate the subject against the permitted scope.
+        // Validate subject against permitted scope.
         $selectedSubject = null;
 
         if (!empty($filters['subject_id'])) {
@@ -818,6 +910,12 @@ class AttendanceController extends Controller
             }
 
             $selectedSubject = $subjectQuery->first();
+
+            abort_unless(
+                $selectedSubject,
+                403,
+                'The selected subject is outside your permitted report scope.'
+            );
         }
 
         if ($selectedSubject) {
@@ -826,7 +924,10 @@ class AttendanceController extends Controller
         }
 
         // Batch year filter.
-        if (isset($filters['batch_year']) && $filters['batch_year'] !== '') {
+        if (
+            isset($filters['batch_year'])
+            && $filters['batch_year'] !== ''
+        ) {
             if ($filters['batch_year'] === 'unassigned') {
                 $query->whereNull('batch_year');
             } else {
@@ -851,6 +952,14 @@ class AttendanceController extends Controller
                 'attendance_date',
                 '<=',
                 $filters['to']
+            );
+        }
+
+        // Verify matching records exist before exporting.
+        if (!(clone $query)->exists()) {
+            return back()->with(
+                'error',
+                'No attendance records match the selected report filters. Please generate a report with matching records.'
             );
         }
 
@@ -936,36 +1045,59 @@ class AttendanceController extends Controller
 
     public function reports(Request $request)
     {
-        $filters = $request->validate([
-            'from' => ['nullable', 'date_format:Y-m-d'],
-            'to' => [
-                'nullable',
-                'date_format:Y-m-d',
-                'required_with:from',
-                'after_or_equal:from',
-            ],
-            'faculty_id' => [
-                'nullable',
-                'integer',
-                'exists:faculty,id',
-            ],
-            'semester' => [
-                'nullable',
-                'integer',
-                'min:1',
-                'max:20',
-            ],
-            'subject_id' => [
-                'nullable',
-                'integer',
-                'exists:subject,id',
-            ],
-            'batch_year' => ['nullable', 'string', 'max:20'],
-        ]);
+        // Only display report data after explicit generation.
+        $hasGeneratedReport = $request->boolean('generate_report');
+
+        $filters = $hasGeneratedReport
+            ? $request->validate([
+                'generate_report' => ['required', 'accepted'],
+                'from' => [
+                    'nullable',
+                    'date_format:Y-m-d',
+                    'before_or_equal:today',
+                ],
+                'to' => [
+                    'nullable',
+                    'date_format:Y-m-d',
+                    'before_or_equal:today',
+                    'required_with:from',
+                    'after_or_equal:from',
+                ],
+                'faculty_id' => [
+                    'nullable',
+                    'integer',
+                    'exists:faculty,id',
+                ],
+                'semester' => [
+                    'nullable',
+                    'integer',
+                    'min:1',
+                    'max:20',
+                ],
+                'subject_id' => [
+                    'nullable',
+                    'integer',
+                    'exists:subject,id',
+                ],
+                'batch_year' => ['nullable', 'string', 'max:20'],
+            ], [
+                'from.before_or_equal' =>
+                    'The start date cannot be in the future.',
+                'to.before_or_equal' =>
+                    'The end date cannot be in the future.',
+                'to.after_or_equal' =>
+                    'The end date must be the same as or later than the start date.',
+            ])
+            : [];
 
         $user = Auth::user();
         $isAdmin = $user->role === 'admin';
         $teacherId = $user->id;
+
+        abort_unless(
+            $isAdmin || $user->role === 'teacher',
+            403
+        );
 
         // Filter dropdown data.
         $faculties = $isAdmin
@@ -974,13 +1106,6 @@ class AttendanceController extends Controller
 
         $semesters = $isAdmin
             ? ClassModel::query()
-                ->when(
-                    !empty($filters['faculty_id']),
-                    fn ($query) => $query->where(
-                        'faculty_id',
-                        $filters['faculty_id']
-                    )
-                )
                 ->select('semester')
                 ->distinct()
                 ->orderBy('semester')
@@ -989,26 +1114,6 @@ class AttendanceController extends Controller
 
         // Batch options from saved sessions.
         $batchYears = AttendanceSession::query()
-            ->when(
-                $isAdmin && !empty($filters['faculty_id']),
-                fn ($query) => $query->whereHas(
-                    'classroom',
-                    fn ($q) => $q->where(
-                        'faculty_id',
-                        $filters['faculty_id']
-                    )
-                )
-            )
-            ->when(
-                $isAdmin && !empty($filters['semester']),
-                fn ($query) => $query->whereHas(
-                    'classroom',
-                    fn ($q) => $q->where(
-                        'semester',
-                        $filters['semester']
-                    )
-                )
-            )
             ->when(
                 !$isAdmin,
                 fn ($query) => $query->where(
@@ -1033,46 +1138,66 @@ class AttendanceController extends Controller
             ->exists();
 
         // Subject options.
-        $subjectOptionsQuery = Subject::query()
+        $subjectOptions = Subject::query()
             ->with(['classroom.faculty'])
             ->when(
                 !$isAdmin,
-                fn ($query) => $query->where(
-                    'teacher_id',
-                    $teacherId
-                )
+                fn ($query) => $query->where('teacher_id', $teacherId)
             )
             ->when(
-                $isAdmin && !empty($filters['faculty_id']),
+                $isAdmin && $request->filled('faculty_id'),
                 fn ($query) => $query->whereHas(
                     'classroom',
                     fn ($classQuery) => $classQuery->where(
                         'faculty_id',
-                        $filters['faculty_id']
+                        $request->input('faculty_id')
                     )
                 )
             )
             ->when(
-                $isAdmin && !empty($filters['semester']),
+                $isAdmin && $request->filled('semester'),
                 fn ($query) => $query->whereHas(
                     'classroom',
                     fn ($classQuery) => $classQuery->where(
                         'semester',
-                        $filters['semester']
+                        $request->input('semester')
                     )
                 )
             )
-            ->orderBy('name');
-
-        $subjectOptions = $subjectOptionsQuery->get();
+            ->orderBy('name')
+            ->get();
 
         // Selected subject and class.
         $selectedSubject = null;
 
         if (!empty($filters['subject_id'])) {
-            $selectedSubject = $subjectOptions->firstWhere(
+            $candidateSubject = $subjectOptions->firstWhere(
                 'id',
                 (int) $filters['subject_id']
+            );
+
+            if (
+                $candidateSubject
+                && (
+                    !$isAdmin
+                    || empty($filters['faculty_id'])
+                    || (int) $candidateSubject->classroom?->faculty_id
+                        === (int) $filters['faculty_id']
+                )
+                && (
+                    !$isAdmin
+                    || empty($filters['semester'])
+                    || (int) $candidateSubject->classroom?->semester
+                        === (int) $filters['semester']
+                )
+            ) {
+                $selectedSubject = $candidateSubject;
+            }
+
+            abort_unless(
+                $selectedSubject,
+                403,
+                'The selected subject is outside your permitted report scope.'
             );
         }
 
@@ -1100,7 +1225,7 @@ class AttendanceController extends Controller
             return $query;
         };
 
-        // Attendance session filters.
+        // Base session query.
         $sessionQuery = AttendanceSession::query()
             ->when(
                 !$isAdmin,
@@ -1150,15 +1275,31 @@ class AttendanceController extends Controller
                 }
             );
 
-        $applyDateFilters($sessionQuery);
+        if (!$hasGeneratedReport) {
+            $sessionQuery->whereRaw('1 = 0');
+        } else {
+            $applyDateFilters($sessionQuery);
+        }
 
-        $totalSessions = (clone $sessionQuery)->count();
+        // Count only sessions containing attendance records.
+        $totalSessions = (clone $sessionQuery)
+            ->whereHas('records')
+            ->count();
+
+        $hasMatchingRecords = $hasGeneratedReport
+            && (clone $sessionQuery)->whereHas('records')->exists();
 
         // Subject-wise summary.
         $subjectQuery = DB::table('attendance_sessions as s')
             ->join('subject as sub', 'sub.id', '=', 's.subject_id')
             ->join('class as c', 'c.id', '=', 's.class_id')
             ->leftJoin('faculty as f', 'f.id', '=', 'c.faculty_id')
+            ->join(
+                'attendance_records as ar',
+                'ar.attendance_session_id',
+                '=',
+                's.id'
+            )
             ->select([
                 's.subject_id',
                 's.class_id',
@@ -1213,10 +1354,14 @@ class AttendanceController extends Controller
                 }
             );
 
-        $applyDateFilters(
-            $subjectQuery,
-            's.attendance_date'
-        );
+        if (!$hasGeneratedReport) {
+            $subjectQuery->whereRaw('1 = 0');
+        } else {
+            $applyDateFilters(
+                $subjectQuery,
+                's.attendance_date'
+            );
+        }
 
         $subjectSummaries = $subjectQuery
             ->groupBy(
@@ -1242,7 +1387,8 @@ class AttendanceController extends Controller
         $studentAttendance = collect();
 
         if (
-            $selectedSubject
+            $hasGeneratedReport
+            && $selectedSubject
             && isset($filters['batch_year'])
             && $filters['batch_year'] !== ''
         ) {
@@ -1250,18 +1396,12 @@ class AttendanceController extends Controller
                 ->where('subject_id', $selectedSubject->id)
                 ->where('class_id', $selectedSubject->class_id)
                 ->when(
-                    isset($filters['batch_year'])
-                        && $filters['batch_year'] !== '',
-                    function ($query) use ($filters) {
-                        if ($filters['batch_year'] === 'unassigned') {
-                            $query->whereNull('batch_year');
-                        } else {
-                            $query->where(
-                                'batch_year',
-                                (int) $filters['batch_year']
-                            );
-                        }
-                    }
+                    $filters['batch_year'] === 'unassigned',
+                    fn ($query) => $query->whereNull('batch_year'),
+                    fn ($query) => $query->where(
+                        'batch_year',
+                        (int) $filters['batch_year']
+                    )
                 )
                 ->when(
                     !$isAdmin,
@@ -1275,7 +1415,6 @@ class AttendanceController extends Controller
 
             $classesConducted = (clone $classSessionsQuery)->count();
 
-            // Aggregate attendance records in one query.
             $recordQuery = DB::table('attendance_records as ar')
                 ->join(
                     'attendance_sessions as s',
@@ -1286,18 +1425,12 @@ class AttendanceController extends Controller
                 ->where('s.subject_id', $selectedSubject->id)
                 ->where('s.class_id', $selectedSubject->class_id)
                 ->when(
-                    isset($filters['batch_year'])
-                        && $filters['batch_year'] !== '',
-                    function ($query) use ($filters) {
-                        if ($filters['batch_year'] === 'unassigned') {
-                            $query->whereNull('s.batch_year');
-                        } else {
-                            $query->where(
-                                's.batch_year',
-                                (int) $filters['batch_year']
-                            );
-                        }
-                    }
+                    $filters['batch_year'] === 'unassigned',
+                    fn ($query) => $query->whereNull('s.batch_year'),
+                    fn ($query) => $query->where(
+                        's.batch_year',
+                        (int) $filters['batch_year']
+                    )
                 )
                 ->when(
                     !$isAdmin,
@@ -1340,18 +1473,12 @@ class AttendanceController extends Controller
                 ->where('s.subject_id', $selectedSubject->id)
                 ->where('s.class_id', $selectedSubject->class_id)
                 ->when(
-                    isset($filters['batch_year'])
-                        && $filters['batch_year'] !== '',
-                    function ($query) use ($filters) {
-                        if ($filters['batch_year'] === 'unassigned') {
-                            $query->whereNull('s.batch_year');
-                        } else {
-                            $query->where(
-                                's.batch_year',
-                                (int) $filters['batch_year']
-                            );
-                        }
-                    }
+                    $filters['batch_year'] === 'unassigned',
+                    fn ($query) => $query->whereNull('s.batch_year'),
+                    fn ($query) => $query->where(
+                        's.batch_year',
+                        (int) $filters['batch_year']
+                    )
                 )
                 ->when(
                     !$isAdmin,
@@ -1360,6 +1487,23 @@ class AttendanceController extends Controller
                         $teacherId
                     )
                 )
+                ->when(
+                    !empty($filters['from']),
+                    fn ($query) => $query->whereDate(
+                        's.attendance_date',
+                        '>=',
+                        $filters['from']
+                    )
+                )
+                ->when(
+                    !empty($filters['to']),
+                    fn ($query) => $query->whereDate(
+                        's.attendance_date',
+                        '<=',
+                        $filters['to']
+                    )
+                )
+                ->distinct()
                 ->pluck('ar.student_id');
 
             $studentAttendance = User::query()
@@ -1370,43 +1514,37 @@ class AttendanceController extends Controller
                     $studentIdsInFilteredSessions
                 ) {
                     if (
-                        isset($filters['batch_year'])
-                        && $filters['batch_year'] !== ''
-                        && $filters['batch_year'] !== 'unassigned'
+                        $filters['batch_year'] !== 'unassigned'
                     ) {
-                        $query->where(
-                            'enrolled_year',
-                            (int) $filters['batch_year']
-                        )
-                            ->where(function ($q) use (
+                        $query->where(function ($q) use (
+                            $selectedSubject,
+                            $filters,
+                            $studentIdsInFilteredSessions
+                        ) {
+                            $q->where(function ($classQuery) use (
                                 $selectedSubject,
-                                $studentIdsInFilteredSessions
+                                $filters
                             ) {
-                                $q->where(
-                                    'class_id',
-                                    $selectedSubject->class_id
-                                )
-                                    ->orWhereIn(
-                                        'id',
-                                        $studentIdsInFilteredSessions
+                                $classQuery
+                                    ->where(
+                                        'class_id',
+                                        $selectedSubject->class_id
+                                    )
+                                    ->where(
+                                        'enrolled_year',
+                                        (int) $filters['batch_year']
                                     );
-                            });
-                    } elseif (
-                        ($filters['batch_year'] ?? null) === 'unassigned'
-                    ) {
+                            })
+                                ->orWhereIn(
+                                    'id',
+                                    $studentIdsInFilteredSessions
+                                );
+                        });
+                    } else {
                         $query->whereIn(
                             'id',
                             $studentIdsInFilteredSessions
                         );
-                    } else {
-                        $query->where(
-                            'class_id',
-                            $selectedSubject->class_id
-                        )
-                            ->orWhereIn(
-                                'id',
-                                $studentIdsInFilteredSessions
-                            );
                     }
                 })
                 ->orderBy('name')
@@ -1464,6 +1602,7 @@ class AttendanceController extends Controller
                 'teacher',
                 'records',
             ])
+            ->withCount('records')
             ->orderByDesc('attendance_date')
             ->orderByDesc('id')
             ->paginate(15)
@@ -1471,6 +1610,8 @@ class AttendanceController extends Controller
 
         return view('attendance.admin.reports', [
             'isAdmin' => $isAdmin,
+            'hasGeneratedReport' => $hasGeneratedReport,
+            'hasMatchingRecords' => $hasMatchingRecords,
             'faculties' => $faculties,
             'semesters' => $semesters,
             'batchYears' => $batchYears,
@@ -1484,6 +1625,30 @@ class AttendanceController extends Controller
             'studentAttendance' => $studentAttendance,
             'sessions' => $sessions,
         ]);
+    }
+
+    // ==========================================
+    // STUDENT: CURRENT-CLASS ATTENDANCE QUERY
+    // ==========================================
+
+    /**
+     * Return only attendance sessions belonging to the student's
+     * current class. Previous-class attendance is locked.
+     */
+    private function studentAttendanceQuery(User $student)
+    {
+        $query = AttendanceSession::query()
+            ->whereHas('records', function ($recordQuery) use ($student) {
+                $recordQuery->where('student_id', $student->id);
+            });
+
+        if (!$student->class_id) {
+            $query->whereRaw('1 = 0');
+
+            return $query;
+        }
+
+        return $query->where('class_id', $student->class_id);
     }
 
     // ==========================================

@@ -1,4 +1,3 @@
-```php
 @extends('layouts.app')
 
 @section('title', 'My Attendance')
@@ -9,8 +8,13 @@
     use Illuminate\Support\Str;
 
     $today     = Carbon::today();
-    $fromLabel = Carbon::parse($from)->format('d M Y');
-    $toLabel   = Carbon::parse($to)->format('d M Y');
+    $todayDate = $today->toDateString();
+
+    $fromValue = old('from', $from);
+    $toValue   = old('to', $to);
+
+    $fromLabel = Carbon::parse($fromValue)->format('d M Y');
+    $toLabel   = Carbon::parse($toValue)->format('d M Y');
 
     $tone = fn ($r) => $r >= $minimum
         ? ''
@@ -19,13 +23,13 @@
     $indexUrl = route('student.attendance.index');
 
     $presets = [
-        'This month'   => [$today->copy()->startOfMonth()->toDateString(), $today->toDateString()],
-        'Last 30 days' => [$today->copy()->subDays(29)->toDateString(), $today->toDateString()],
-        'Last 90 days' => [$today->copy()->subDays(89)->toDateString(), $today->toDateString()],
+        'This month'   => [$today->copy()->startOfMonth()->toDateString(), $todayDate],
+        'Last 30 days' => [$today->copy()->subDays(29)->toDateString(), $todayDate],
+        'Last 90 days' => [$today->copy()->subDays(89)->toDateString(), $todayDate],
     ];
 
     $activePreset = collect($presets)
-        ->filter(fn ($r) => $from === $r[0] && $to === $r[1])
+        ->filter(fn ($r) => $fromValue === $r[0] && $toValue === $r[1])
         ->keys()
         ->first();
 
@@ -33,6 +37,9 @@
     $items = $sessions instanceof \Illuminate\Pagination\AbstractPaginator
         ? $sessions->getCollection()
         : collect($sessions);
+
+    // Download is available only when attendance records exist.
+    $hasAttendanceRecords = $items->isNotEmpty();
 
     // Show Remarks column only when at least one record has a remark.
     $hasRemarks = $items->contains(
@@ -85,6 +92,29 @@
         </div>
     </div>
 
+    {{-- Previous semester attendance lock notice --}}
+    @if($currentSemester)
+        <div class="alert alert-info d-flex align-items-start gap-3 mb-4">
+            <i class="bi bi-lock-fill fs-4"></i>
+
+            <div>
+                <strong>Current Semester: {{ $currentSemester }}</strong>
+
+                <div class="small mt-1">
+                    Your attendance page displays records for your current class only.
+                    Previous-semester attendance records are locked after promotion
+                    and are not available for viewing or downloading.
+                </div>
+            </div>
+        </div>
+    @else
+        <div class="alert alert-warning mb-4">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            Your current class has not been assigned. Attendance records are
+            currently unavailable.
+        </div>
+    @endif
+
     {{-- Attendance overview --}}
     <section class="row g-3 mb-4" aria-label="Attendance overview">
         @foreach([
@@ -96,8 +126,13 @@
             <div class="col-6 col-xl-3">
                 <div class="att-card att-card-pad h-100">
                     <div class="att-stat">
-                        <div class="att-stat-icon {{ $metric['tone'] }}"><i class="bi {{ $metric['icon'] }}"></i></div>
-                        <div><div class="att-stat-value">{{ $metric['value'] }}</div><div class="att-stat-label">{{ $metric['label'] }}</div></div>
+                        <div class="att-stat-icon {{ $metric['tone'] }}">
+                            <i class="bi {{ $metric['icon'] }}"></i>
+                        </div>
+                        <div>
+                            <div class="att-stat-value">{{ $metric['value'] }}</div>
+                            <div class="att-stat-label">{{ $metric['label'] }}</div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -115,6 +150,19 @@
     @if(session('error'))
         <div class="alert alert-warning">
             {{ session('error') }}
+        </div>
+    @endif
+
+    {{-- Validation errors --}}
+    @if($errors->any())
+        <div class="alert alert-danger" role="alert">
+            <strong>Please correct the following:</strong>
+
+            <ul class="mb-0 mt-2">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
         </div>
     @endif
 
@@ -140,24 +188,28 @@
 
             <div class="att-field">
                 <label class="form-label" for="att-from">From</label>
+
                 <input
                     id="att-from"
                     type="date"
                     class="form-control"
                     name="from"
-                    value="{{ $from }}"
+                    value="{{ $fromValue }}"
+                    max="{{ $todayDate }}"
                     required
                 >
             </div>
 
             <div class="att-field">
                 <label class="form-label" for="att-to">To</label>
+
                 <input
                     id="att-to"
                     type="date"
                     class="form-control"
                     name="to"
-                    value="{{ $to }}"
+                    value="{{ $toValue }}"
+                    max="{{ $todayDate }}"
                     required
                 >
             </div>
@@ -167,17 +219,23 @@
                 Update
             </button>
 
-            <a
-                class="btn btn-outline-success text-nowrap"
-                href="{{ route('student.attendance.export', ['from' => $from, 'to' => $to]) }}"
-            >
-                <i class="bi bi-download me-1"></i>
-                Download
-            </a>
+            @if($hasAttendanceRecords)
+                <a
+                    class="btn btn-outline-success text-nowrap"
+                    href="{{ route('student.attendance.export', [
+                        'from' => $fromValue,
+                        'to' => $toValue
+                    ]) }}"
+                >
+                    <i class="bi bi-download me-1"></i>
+                    Download
+                </a>
+            @endif
 
         </form>
 
         <p class="small text-muted mt-3 mb-0">
+            You can select today or any previous date. Future dates are not allowed.
             For a single day, set From and To to the same date.
         </p>
 

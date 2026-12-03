@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class TeacherNoticeController extends Controller
 {
@@ -160,19 +161,34 @@ class TeacherNoticeController extends Controller
 
         $classId = (int) $data['class_id'];
 
-        // Determine the current batch for the selected class.
         $batchYear = $this->batchYearForClass($classId);
 
-        $noticeData = array_merge([
-            'user_id' => Auth::id(),
-            'title' => trim($data['title']),
-            'message' => trim($data['message']),
-            'audience' => 'class',
-            'class_id' => $classId,
-            'batch_year' => $batchYear,
-        ], $this->applyFiles($request));
+        $uploadedFiles = [];
 
-        Notice::create($noticeData);
+        try {
+            $fileData = $this->applyFiles($request);
+
+            $uploadedFiles = array_filter([
+                $fileData['image'] ?? null,
+                $fileData['attachment'] ?? null,
+            ]);
+
+            $noticeData = array_merge([
+                'user_id' => Auth::id(),
+                'title' => trim($data['title']),
+                'message' => trim($data['message']),
+                'audience' => 'class',
+                'class_id' => $classId,
+                'batch_year' => $batchYear,
+            ], $fileData);
+
+            Notice::create($noticeData);
+
+        } catch (Throwable $exception) {
+            $this->deletePrivateFiles($uploadedFiles);
+
+            throw $exception;
+        }
 
         return redirect()
             ->route('teacher.notice.list')
@@ -208,19 +224,48 @@ class TeacherNoticeController extends Controller
 
         $classId = (int) $data['class_id'];
 
-        // Recalculate batch if the class changes.
-        // Also refresh it if the notice remains in the same class.
         $batchYear = $this->batchYearForClass($classId);
 
-        $noticeData = array_merge([
-            'title' => trim($data['title']),
-            'message' => trim($data['message']),
-            'audience' => 'class',
-            'class_id' => $classId,
-            'batch_year' => $batchYear,
-        ], $this->applyFiles($request, $notice));
+        $oldImage = $notice->image;
+        $oldAttachment = $notice->attachment;
 
-        $notice->update($noticeData);
+        $newFiles = [];
+
+        try {
+            $fileData = $this->applyFiles($request, $notice);
+
+            $newFiles = array_filter([
+                isset($fileData['image']) && $fileData['image'] !== $oldImage
+                    ? $fileData['image']
+                    : null,
+
+                isset($fileData['attachment']) && $fileData['attachment'] !== $oldAttachment
+                    ? $fileData['attachment']
+                    : null,
+            ]);
+
+            $noticeData = array_merge([
+                'title' => trim($data['title']),
+                'message' => trim($data['message']),
+                'audience' => 'class',
+                'class_id' => $classId,
+                'batch_year' => $batchYear,
+            ], $fileData);
+
+            // Update the database before deleting previous files.
+            $notice->update($noticeData);
+
+        } catch (Throwable $exception) {
+            $this->deletePrivateFiles($newFiles);
+
+            throw $exception;
+        }
+
+        // Delete replaced or removed files after a successful update.
+        $this->deletePrivateFiles([
+            $notice->image !== $oldImage ? $oldImage : null,
+            $notice->attachment !== $oldAttachment ? $oldAttachment : null,
+        ]);
 
         return redirect()
             ->route('teacher.notice.list')
@@ -234,9 +279,15 @@ class TeacherNoticeController extends Controller
     {
         $notice = $this->mine($id);
 
-        $this->deleteFiles($notice);
+        $image = $notice->image;
+        $attachment = $notice->attachment;
 
         $notice->delete();
+
+        $this->deletePrivateFiles([
+            $image,
+            $attachment,
+        ]);
 
         return redirect()
             ->route('teacher.notice.list')

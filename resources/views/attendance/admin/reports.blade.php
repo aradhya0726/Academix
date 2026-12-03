@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Attendance Reports')
@@ -6,8 +5,8 @@
 @section('content')
 @php
     $filteredExportRoute = $isAdmin
-    ? 'admin.attendance.report-export'
-    : 'teacher.attendance.report-export';
+        ? 'admin.attendance.report-export'
+        : 'teacher.attendance.report-export';
 
     $reportUrl = route(
         $isAdmin ? 'admin.attendance.reports' : 'teacher.attendance.reports'
@@ -20,12 +19,49 @@
     $threshold = \App\Models\AttendanceRecord::threshold();
 
     $rateClass = function ($rate) use ($threshold) {
-        if ($rate === null) return 'text-muted';
-        if ($rate < $threshold) return 'text-danger';
+        if ($rate === null) {
+            return 'text-muted';
+        }
+
+        if ($rate < $threshold) {
+            return 'text-danger';
+        }
+
         return 'text-success';
     };
 
     $today = now()->toDateString();
+
+    // Preserve filters during dropdown refreshes and report generation.
+    $selectedFaculty = old(
+        'faculty_id',
+        request('faculty_id', $filters['faculty_id'] ?? '')
+    );
+
+    $selectedSemester = old(
+        'semester',
+        request('semester', $filters['semester'] ?? '')
+    );
+
+    $selectedBatch = old(
+        'batch_year',
+        request('batch_year', $filters['batch_year'] ?? '')
+    );
+
+    $selectedSubjectId = old(
+        'subject_id',
+        request('subject_id', $filters['subject_id'] ?? '')
+    );
+
+    $selectedFrom = old(
+        'from',
+        request('from', $filters['from'] ?? '')
+    );
+
+    $selectedTo = old(
+        'to',
+        request('to', $filters['to'] ?? '')
+    );
 @endphp
 
 @include('attendance._styles')
@@ -244,7 +280,49 @@
     .attendance-report .filter-actions {
         display: flex;
         flex-wrap: wrap;
-        gap: .5rem;
+        align-items: center;
+        gap: .6rem;
+    }
+
+    .attendance-report .filter-note {
+        display: flex;
+        align-items: flex-start;
+        gap: .55rem;
+        padding: .7rem .85rem;
+        border: 1px solid rgba(59,130,246,.16);
+        border-radius: 10px;
+        background: rgba(59,130,246,.055);
+        color: var(--bs-secondary-color);
+        font-size: .76rem;
+    }
+
+    .attendance-report .filter-note i {
+        color: var(--bs-primary);
+        margin-top: .05rem;
+    }
+
+    @media print {
+        .attendance-report .report-filters,
+        .attendance-report .filter-actions,
+        .attendance-report .pagination,
+        .attendance-report .btn {
+            display: none !important;
+        }
+
+        .attendance-report .report-card {
+            break-inside: avoid;
+            box-shadow: none;
+        }
+
+        .attendance-report .table-responsive {
+            overflow: visible !important;
+        }
+
+        .attendance-report .report-table {
+            min-width: 0;
+            width: 100%;
+            font-size: 9pt;
+        }
     }
 
     .attendance-report .table-responsive {
@@ -282,8 +360,35 @@
         </p>
     </div>
 
+    {{-- Flash messages --}}
+    @if(session('error'))
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            {{ session('error') }}
+
+            <button
+                type="button"
+                class="btn-close"
+                data-bs-dismiss="alert"
+                aria-label="Close"
+            ></button>
+        </div>
+    @endif
+
+    @if(session('success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {{ session('success') }}
+
+            <button
+                type="button"
+                class="btn-close"
+                data-bs-dismiss="alert"
+                aria-label="Close"
+            ></button>
+        </div>
+    @endif
+
     {{-- Filters --}}
-    <section class="report-card">
+    <section class="report-card report-filters">
 
         <div class="report-card-header">
             <div>
@@ -297,7 +402,7 @@
                 </p>
             </div>
 
-            @if(request()->query())
+            @if($hasGeneratedReport || request()->query())
                 <a href="{{ $reportUrl }}" class="btn btn-sm btn-outline-secondary">
                     <i class="bi bi-arrow-counterclockwise me-1"></i>
                     Reset filters
@@ -307,12 +412,17 @@
 
         <div class="report-card-body">
 
-            <form method="GET" action="{{ $reportUrl }}" id="attendance-report-filter-form">
+            <form
+                method="GET"
+                action="{{ $reportUrl }}"
+                id="attendance-report-filter-form"
+            >
 
                 <div class="row g-3">
 
                     @if($isAdmin)
 
+                        {{-- Faculty --}}
                         <div class="col-md-6 col-xl-3">
                             <label class="report-label" for="filter-faculty">
                                 Faculty
@@ -322,13 +432,14 @@
                                 class="form-select"
                                 name="faculty_id"
                                 id="filter-faculty"
+                                onchange="refreshAttendanceFilters()"
                             >
                                 <option value="">All faculties</option>
 
                                 @foreach($faculties as $faculty)
                                     <option
                                         value="{{ $faculty->id }}"
-                                        @selected((string) request('faculty_id') === (string) $faculty->id)
+                                        @selected((string) $selectedFaculty === (string) $faculty->id)
                                     >
                                         {{ $faculty->name }}
                                     </option>
@@ -336,6 +447,7 @@
                             </select>
                         </div>
 
+                        {{-- Semester --}}
                         <div class="col-md-6 col-xl-2">
                             <label class="report-label" for="filter-semester">
                                 Semester
@@ -345,13 +457,14 @@
                                 class="form-select"
                                 name="semester"
                                 id="filter-semester"
+                                onchange="refreshAttendanceFilters()"
                             >
                                 <option value="">All semesters</option>
 
                                 @foreach($semesters as $semester)
                                     <option
                                         value="{{ $semester }}"
-                                        @selected((string) request('semester') === (string) $semester)
+                                        @selected((string) $selectedSemester === (string) $semester)
                                     >
                                         Semester {{ $semester }}
                                     </option>
@@ -359,6 +472,7 @@
                             </select>
                         </div>
 
+                        {{-- Batch --}}
                         <div class="col-md-6 col-xl-2">
                             <label class="report-label" for="filter-batch-year">
                                 Enrollment batch
@@ -374,7 +488,7 @@
                                 @foreach($batchYears as $year)
                                     <option
                                         value="{{ $year }}"
-                                        @selected((string) request('batch_year') === (string) $year)
+                                        @selected((string) $selectedBatch === (string) $year)
                                     >
                                         Batch {{ $year }}
                                     </option>
@@ -383,7 +497,7 @@
                                 @if($hasUnassignedSessions)
                                     <option
                                         value="unassigned"
-                                        @selected(request('batch_year') === 'unassigned')
+                                        @selected($selectedBatch === 'unassigned')
                                     >
                                         Unassigned / Unknown batch
                                     </option>
@@ -393,6 +507,7 @@
 
                     @else
 
+                        {{-- Teacher batch --}}
                         <div class="col-md-6 col-xl-3">
                             <label class="report-label" for="filter-batch-year">
                                 Enrollment batch
@@ -408,7 +523,7 @@
                                 @foreach($batchYears as $year)
                                     <option
                                         value="{{ $year }}"
-                                        @selected((string) request('batch_year') === (string) $year)
+                                        @selected((string) $selectedBatch === (string) $year)
                                     >
                                         Batch {{ $year }}
                                     </option>
@@ -417,7 +532,7 @@
                                 @if($hasUnassignedSessions)
                                     <option
                                         value="unassigned"
-                                        @selected(request('batch_year') === 'unassigned')
+                                        @selected($selectedBatch === 'unassigned')
                                     >
                                         Unassigned / Unknown batch
                                     </option>
@@ -427,6 +542,7 @@
 
                     @endif
 
+                    {{-- Subject --}}
                     <div class="{{ $isAdmin ? 'col-md-12 col-xl-4' : 'col-md-6 col-xl-5' }}">
                         <label class="report-label" for="filter-subject">
                             Subject
@@ -448,14 +564,20 @@
                             @foreach($subjectOptions as $subject)
                                 <option
                                     value="{{ $subject->id }}"
-                                    @selected((string) request('subject_id') === (string) $subject->id)
+                                    @selected((string) $selectedSubjectId === (string) $subject->id)
                                 >
                                     {{ $subject->name }}
+
+                                    @if($subject->classroom?->faculty?->name || $subject->classroom?->semester)
+                                        — {{ $subject->classroom?->faculty?->name ?? 'Faculty' }}
+                                        · Sem {{ $subject->classroom?->semester ?? '—' }}
+                                    @endif
                                 </option>
                             @endforeach
                         </select>
                     </div>
 
+                    {{-- From date --}}
                     <div class="col-md-6 col-xl-2">
                         <label class="report-label" for="filter-from">
                             From date
@@ -466,11 +588,12 @@
                             type="date"
                             name="from"
                             id="filter-from"
-                            value="{{ request('from') }}"
+                            value="{{ $selectedFrom }}"
                             max="{{ $today }}"
                         >
                     </div>
 
+                    {{-- To date --}}
                     <div class="col-md-6 col-xl-2">
                         <label class="report-label" for="filter-to">
                             To date
@@ -481,31 +604,56 @@
                             type="date"
                             name="to"
                             id="filter-to"
-                            value="{{ request('to') }}"
+                            value="{{ $selectedTo }}"
                             max="{{ $today }}"
-                            min="{{ request('from') }}"
+                            min="{{ $selectedFrom }}"
                         >
                     </div>
 
                 </div>
 
+                <div class="filter-note mt-3" role="note">
+                    <i class="bi bi-info-circle"></i>
+
+                    <span>
+                  @if($isAdmin)
+    Choose your filters, then click <strong>Generate report</strong>.
+    Changing Faculty or Semester only refreshes the available subjects.
+@else
+    Choose your filters, then click <strong>Generate report</strong>
+    to view your attendance report.
+@endif
+                    </span>
+                </div>
+
                 {{-- Filter actions --}}
                 <div class="filter-actions mt-3">
 
-                    <button type="submit" class="btn btn-primary">
+                    <button
+                        type="submit"
+                        name="generate_report"
+                        value="1"
+                        class="btn btn-primary"
+                        id="generate-attendance-report"
+                    >
                         <i class="bi bi-search me-1"></i>
                         Generate report
                     </button>
 
-                    <a
-                        href="{{ route($filteredExportRoute, request()->query()) }}"
-                        class="btn btn-outline-success"
-                    >
-                        <i class="bi bi-download me-1"></i>
-                        Download Report
-                    </a>
+                    @if($hasGeneratedReport && $hasMatchingRecords)
+                        <a
+                            href="{{ route($filteredExportRoute, array_merge(request()->query(), ['generate_report' => 1])) }}"
+                            class="btn btn-outline-success"
+                        >
+                            <i class="bi bi-download me-1"></i>
+                            Download Report
+                        </a>
+                    @endif
 
-                    <a href="{{ $reportUrl }}" class="btn btn-outline-secondary">
+                    <a
+                        href="{{ $reportUrl }}"
+                        class="btn btn-outline-secondary"
+                    >
                         Clear
                     </a>
 
@@ -513,10 +661,10 @@
 
             </form>
 
-            @if($isAdmin && request()->filled('subject_id') && !$selectedSubject)
+            @if($isAdmin && !empty($selectedSubjectId) && !$selectedSubject)
                 <div class="alert alert-info mt-3 mb-0 py-2 small" role="status">
-                    That subject is not available under the selected faculty and semester.
-                    Choose a subject from the updated list, or clear the subject filter to view all matching subjects.
+                    The selected subject does not belong to the chosen faculty or semester.
+                    Choose a matching subject or adjust the academic filters.
                 </div>
             @endif
 
@@ -524,192 +672,25 @@
 
     </section>
 
-    {{-- Subject summary --}}
-    <section class="report-card">
+    {{-- Report results --}}
+    @if($hasGeneratedReport)
 
-        <div class="report-card-header">
-            <div>
-                <h2 class="report-title">Subject-wise summary</h2>
+        {{-- Subject summary --}}
+        <section class="report-card">
 
-                <p class="report-description">
-                    Each subject and class is reported independently.
-                </p>
-            </div>
+            <div class="report-card-header">
+                <div>
+                    <h2 class="report-title">Subject-wise summary</h2>
 
-            <span class="badge text-bg-light border">
-                {{ $subjectSummaries->count() }}
-                {{ \Illuminate\Support\Str::plural('subject', $subjectSummaries->count()) }}
-            </span>
-        </div>
+                    <p class="report-description">
+                        Each subject and class is reported independently.
+                    </p>
+                </div>
 
-        <div class="table-responsive">
-
-            <table class="table report-table">
-
-                <thead>
-                    <tr>
-                        <th>Subject</th>
-                        <th>Faculty</th>
-                        <th>Semester</th>
-                        <th>Batch</th>
-                        <th>Classes held</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    @forelse($subjectSummaries as $item)
-
-                        <tr>
-
-                            <td>
-                                <div class="student-name">
-                                    {{ $item->subject_name }}
-                                </div>
-
-                                @if($item->subject_code)
-                                    <div class="student-meta">
-                                        {{ $item->subject_code }}
-                                    </div>
-                                @endif
-                            </td>
-
-                            <td>{{ $item->faculty_name ?? '—' }}</td>
-
-                            <td>Semester {{ $item->semester }}</td>
-
-                            <td>{{ $item->batch_year ?? 'Unassigned' }}</td>
-
-                            <td class="number">
-                                {{ $item->total_sessions }}
-                            </td>
-
-                        </tr>
-
-                    @empty
-
-                        <tr>
-                            <td colspan="5">
-                                <div class="report-empty">
-                                    <i class="bi bi-journal-x"></i>
-                                    <strong>No subject attendance found</strong>
-                                    Select a different date range or academic filter.
-                                </div>
-                            </td>
-                        </tr>
-
-                    @endforelse
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-    </section>
-
-    {{-- Student-wise attendance --}}
-    <section class="report-card">
-
-        <div class="report-card-header">
-            <div>
-                <h2 class="report-title">
-                    <i class="bi bi-people me-1 text-primary"></i>
-                    Student-wise attendance
-                </h2>
-
-                <p class="report-description">
-                    Individual attendance performance for the selected subject and class.
-                </p>
-            </div>
-
-            @if($selectedSubject)
-                <span class="badge text-bg-primary">
-                    {{ $studentAttendance->count() }}
-                    {{ \Illuminate\Support\Str::plural('student', $studentAttendance->count()) }}
+                <span class="badge text-bg-light border">
+                    {{ $subjectSummaries->count() }}
+                    {{ \Illuminate\Support\Str::plural('subject', $subjectSummaries->count()) }}
                 </span>
-            @endif
-        </div>
-
-        @if(!$selectedSubject || !request()->filled('batch_year'))
-
-            <div class="report-empty">
-                <i class="bi bi-funnel"></i>
-
-                <strong>Select a subject and enrollment batch to view individual students</strong>
-
-                @if($isAdmin)
-                    Choose a faculty, semester, subject and batch above.
-                @else
-                    Choose one of your assigned subjects and a batch above.
-                @endif
-            </div>
-
-        @else
-
-            <div class="report-card-body border-bottom">
-
-                <div class="row g-3">
-
-                    <div class="col-12 col-md-6 col-xl-3">
-                        <div class="report-stat">
-                            <div class="report-stat-label">Selected subject</div>
-
-                            <div class="fw-bold mt-1">
-                                {{ $selectedSubject->name }}
-                            </div>
-
-                            <div class="student-meta">
-                                {{ $selectedSubject->classroom?->faculty?->name ?? '—' }}
-                                · Semester {{ $selectedSubject->classroom?->semester ?? '—' }}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="col-6 col-md-6 col-xl-3">
-                        <div class="report-stat">
-                            <div class="report-stat-label">Classes held</div>
-
-                            <div class="report-stat-value">
-                                {{ $classesConducted }}
-                            </div>
-
-                            <div class="student-meta">
-                                Saved attendance sessions
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="col-6 col-md-6 col-xl-3">
-                        <div class="report-stat">
-                            <div class="report-stat-label">Students enrolled</div>
-
-                            <div class="report-stat-value">
-                                {{ $studentAttendance->count() }}
-                            </div>
-
-                            <div class="student-meta">
-                                Students in this class
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="col-6 col-md-6 col-xl-3">
-                        <div class="report-stat">
-                            <div class="report-stat-label">Minimum attendance</div>
-
-                            <div class="report-stat-value">
-                                {{ $threshold }}%
-                            </div>
-
-                            <div class="student-meta">
-                                Institutional threshold
-                            </div>
-                        </div>
-                    </div>
-
-                </div>
-
             </div>
 
             <div class="table-responsive">
@@ -718,103 +699,40 @@
 
                     <thead>
                         <tr>
-                            <th>Student</th>
-                            <th class="text-end">Classes held</th>
-                            <th class="text-end">Marked</th>
-                            <th class="text-end">Present</th>
-                            <th class="text-end">Late</th>
-                            <th class="text-end">Absent</th>
-                            <th class="text-end">Unrecorded</th>
-                            <th class="text-end">Attendance %</th>
-                            <th>Status</th>
+                            <th>Subject</th>
+                            <th>Faculty</th>
+                            <th>Semester</th>
+                            <th>Batch</th>
+                            <th>Classes held</th>
                         </tr>
                     </thead>
 
                     <tbody>
 
-                        @forelse($studentAttendance as $student)
+                        @forelse($subjectSummaries as $item)
 
                             <tr>
 
                                 <td>
                                     <div class="student-name">
-                                        {{ $student->name }}
+                                        {{ $item->subject_name }}
                                     </div>
 
-                                    <div class="student-meta">
-                                        {{ $student->email }}
-                                    </div>
-                                </td>
-
-                                <td class="text-end number">
-                                    {{ $classesConducted }}
-                                </td>
-
-                                <td class="text-end number">
-                                    {{ $student->marked_count }}
-                                </td>
-
-                                <td class="text-end number text-success">
-                                    {{ $student->present_count }}
-                                </td>
-
-                                <td class="text-end number text-warning">
-                                    {{ $student->late_count }}
-                                </td>
-
-                                <td class="text-end number text-danger">
-                                    {{ $student->absent_count }}
-                                </td>
-
-                                <td class="text-end number">
-                                    {{ $student->unrecorded_count }}
-                                </td>
-
-                                <td class="text-end">
-
-                                    @if($student->attendance_rate !== null)
-
-                                        <div class="rate {{ $rateClass($student->attendance_rate) }}">
-                                            {{ number_format($student->attendance_rate, 1) }}%
+                                    @if($item->subject_code)
+                                        <div class="student-meta">
+                                            {{ $item->subject_code }}
                                         </div>
-
-                                        <div class="rate-track">
-                                            <div
-                                                class="rate-fill {{ $student->attendance_rate < $threshold ? 'low' : '' }}"
-                                                style="width: {{ min($student->attendance_rate, 100) }}%"
-                                            ></div>
-                                        </div>
-
-                                    @else
-
-                                        <span class="text-muted">—</span>
-
                                     @endif
-
                                 </td>
 
-                                <td>
+                                <td>{{ $item->faculty_name ?? '—' }}</td>
 
-                                    @if($student->attendance_status === 'not_recorded')
+                                <td>Semester {{ $item->semester }}</td>
 
-                                        <span class="status-label status-none">
-                                            Not recorded
-                                        </span>
+                                <td>{{ $item->batch_year ?? 'Unassigned' }}</td>
 
-                                    @elseif($student->attendance_status === 'below')
-
-                                        <span class="status-label status-low">
-                                            Below {{ $threshold }}%
-                                        </span>
-
-                                    @else
-
-                                        <span class="status-label status-good">
-                                            Satisfactory
-                                        </span>
-
-                                    @endif
-
+                                <td class="number">
+                                    {{ $item->total_sessions }}
                                 </td>
 
                             </tr>
@@ -822,11 +740,11 @@
                         @empty
 
                             <tr>
-                                <td colspan="9">
+                                <td colspan="5">
                                     <div class="report-empty">
-                                        <i class="bi bi-people"></i>
-                                        <strong>No students enrolled in this class</strong>
-                                        No student accounts are currently assigned to this class.
+                                        <i class="bi bi-journal-x"></i>
+                                        <strong>No subject attendance found</strong>
+                                        Select a different date range or academic filter.
                                     </div>
                                 </td>
                             </tr>
@@ -839,163 +757,441 @@
 
             </div>
 
-            <div class="report-card-body border-top">
+        </section>
 
-                <div class="small text-muted">
-                    <strong>Calculation:</strong>
-                    Attendance percentage = (Present + Late) ÷ recorded attendance × 100.
-                    Unrecorded sessions are displayed separately and are not counted as absent.
+        {{-- Student-wise attendance --}}
+        <section class="report-card">
+
+            <div class="report-card-header">
+                <div>
+                    <h2 class="report-title">
+                        <i class="bi bi-people me-1 text-primary"></i>
+                        Student-wise attendance
+                    </h2>
+
+                    <p class="report-description">
+                        Individual attendance performance for the selected subject and class.
+                    </p>
                 </div>
 
+                @if($selectedSubject)
+                    <span class="badge text-bg-primary">
+                        {{ $studentAttendance->count() }}
+                        {{ \Illuminate\Support\Str::plural('student', $studentAttendance->count()) }}
+                    </span>
+                @endif
             </div>
 
-        @endif
+            @if(!$selectedSubject || empty($filters['batch_year']))
 
-    </section>
+                <div class="report-empty">
+                    <i class="bi bi-funnel"></i>
 
-    {{-- Detailed session history --}}
-    <section class="report-card">
+                    <strong>
+                        Select a subject and enrollment batch to view individual students
+                    </strong>
 
-        <div class="report-card-header">
-            <div>
-                <h2 class="report-title">Attendance session history</h2>
+                    @if($isAdmin)
+                        Choose a faculty, semester, subject and batch above.
+                    @else
+                        Choose one of your assigned subjects and a batch above.
+                    @endif
+                </div>
 
-                <p class="report-description">
-                    Individual saved sessions matching your current filters.
-                </p>
-            </div>
+            @else
 
-            <span class="badge text-bg-light border">
-                {{ number_format($totalSessions) }}
-                {{ \Illuminate\Support\Str::plural('session', $totalSessions) }}
-            </span>
-        </div>
+                <div class="report-card-body border-bottom">
 
-        <div class="table-responsive">
+                    <div class="row g-3">
 
-            <table class="table report-table">
+                        <div class="col-12 col-md-6 col-xl-3">
+                            <div class="report-stat">
+                                <div class="report-stat-label">Selected subject</div>
 
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Subject</th>
-                        <th>Faculty</th>
-                        <th>Semester</th>
-                        <th>Batch</th>
-
-                        @if($isAdmin)
-                            <th>Teacher</th>
-                        @endif
-
-                        <th>Students marked</th>
-                        <th class="text-end">Action</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    @forelse($sessions as $session)
-
-                        <tr>
-
-                            <td class="text-nowrap">
-                                {{ $session->attendance_date->format('d M Y') }}
-                            </td>
-
-                            <td>
-                                <div class="student-name">
-                                    {{ $session->subject?->name ?? '—' }}
+                                <div class="fw-bold mt-1">
+                                    {{ $selectedSubject->name }}
                                 </div>
-                            </td>
 
-                            <td>
-                                {{ $session->classroom?->faculty?->name ?? '—' }}
-                            </td>
+                                <div class="student-meta">
+                                    {{ $selectedSubject->classroom?->faculty?->name ?? '—' }}
+                                    · Semester {{ $selectedSubject->classroom?->semester ?? '—' }}
+                                </div>
+                            </div>
+                        </div>
 
-                            <td>
-                                {{ $session->classroom?->semester ?? '—' }}
-                            </td>
+                        <div class="col-6 col-md-6 col-xl-3">
+                            <div class="report-stat">
+                                <div class="report-stat-label">Classes held</div>
 
-                            <td>
-                                {{ $session->batch_year ?? 'Unassigned' }}
-                            </td>
+                                <div class="report-stat-value">
+                                    {{ $classesConducted }}
+                                </div>
+
+                                <div class="student-meta">
+                                    Saved attendance sessions
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-6 col-md-6 col-xl-3">
+                            <div class="report-stat">
+                                <div class="report-stat-label">Students enrolled</div>
+
+                                <div class="report-stat-value">
+                                    {{ $studentAttendance->count() }}
+                                </div>
+
+                                <div class="student-meta">
+                                    Students in this class
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-6 col-md-6 col-xl-3">
+                            <div class="report-stat">
+                                <div class="report-stat-label">Minimum attendance</div>
+
+                                <div class="report-stat-value">
+                                    {{ $threshold }}%
+                                </div>
+
+                                <div class="student-meta">
+                                    Institutional threshold
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="table-responsive">
+
+                    <table class="table report-table">
+
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th class="text-end">Classes held</th>
+                                <th class="text-end">Marked</th>
+                                <th class="text-end">Present</th>
+                                <th class="text-end">Late</th>
+                                <th class="text-end">Absent</th>
+                                <th class="text-end">Unrecorded</th>
+                                <th class="text-end">Attendance %</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @forelse($studentAttendance as $student)
+
+                                <tr>
+
+                                    <td>
+                                        <div class="student-name">
+                                            {{ $student->name }}
+                                        </div>
+
+                                        <div class="student-meta">
+                                            {{ $student->email }}
+                                        </div>
+                                    </td>
+
+                                    <td class="text-end number">
+                                        {{ $classesConducted }}
+                                    </td>
+
+                                    <td class="text-end number">
+                                        {{ $student->marked_count }}
+                                    </td>
+
+                                    <td class="text-end number text-success">
+                                        {{ $student->present_count }}
+                                    </td>
+
+                                    <td class="text-end number text-warning">
+                                        {{ $student->late_count }}
+                                    </td>
+
+                                    <td class="text-end number text-danger">
+                                        {{ $student->absent_count }}
+                                    </td>
+
+                                    <td class="text-end number">
+                                        {{ $student->unrecorded_count }}
+                                    </td>
+
+                                    <td class="text-end">
+
+                                        @if($student->attendance_rate !== null)
+
+                                            <div class="rate {{ $rateClass($student->attendance_rate) }}">
+                                                {{ number_format($student->attendance_rate, 1) }}%
+                                            </div>
+
+                                            <div class="rate-track">
+                                                <div
+                                                    class="rate-fill {{ $student->attendance_rate < $threshold ? 'low' : '' }}"
+                                                    style="width: {{ min($student->attendance_rate, 100) }}%"
+                                                ></div>
+                                            </div>
+
+                                        @else
+
+                                            <span class="text-muted">—</span>
+
+                                        @endif
+
+                                    </td>
+
+                                    <td>
+
+                                        @if($student->attendance_status === 'not_recorded')
+
+                                            <span class="status-label status-none">
+                                                Not recorded
+                                            </span>
+
+                                        @elseif($student->attendance_status === 'below')
+
+                                            <span class="status-label status-low">
+                                                Below {{ $threshold }}%
+                                            </span>
+
+                                        @else
+
+                                            <span class="status-label status-good">
+                                                Satisfactory
+                                            </span>
+
+                                        @endif
+
+                                    </td>
+
+                                </tr>
+
+                            @empty
+
+                                <tr>
+                                    <td colspan="9">
+                                        <div class="report-empty">
+                                            <i class="bi bi-people"></i>
+                                            <strong>No students enrolled in this class</strong>
+                                            No student accounts are currently assigned to this class.
+                                        </div>
+                                    </td>
+                                </tr>
+
+                            @endforelse
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                <div class="report-card-body border-top">
+
+                    <div class="small text-muted">
+                        <strong>Calculation:</strong>
+                        Attendance percentage = (Present + Late) ÷ recorded attendance × 100.
+                        Unrecorded sessions are displayed separately and are not counted as absent.
+                    </div>
+
+                </div>
+
+            @endif
+
+        </section>
+
+        {{-- Detailed session history --}}
+        <section class="report-card">
+
+            <div class="report-card-header">
+                <div>
+                    <h2 class="report-title">Attendance session history</h2>
+
+                    <p class="report-description">
+                        Individual saved sessions matching your current filters.
+                    </p>
+                </div>
+
+                <span class="badge text-bg-light border">
+                    {{ number_format($totalSessions) }}
+                    {{ \Illuminate\Support\Str::plural('session', $totalSessions) }}
+                </span>
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="table report-table">
+
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Subject</th>
+                            <th>Faculty</th>
+                            <th>Semester</th>
+                            <th>Batch</th>
 
                             @if($isAdmin)
-                                <td>
-                                    {{ $session->teacher?->name ?? '—' }}
-                                </td>
+                                <th>Teacher</th>
                             @endif
 
-                            <td class="number">
-                                {{ $session->records->count() }}
-                            </td>
-
-                            <td class="text-end">
-                                <a
-                                    href="{{ route($exportRoute, $session->id) }}"
-                                    class="btn btn-sm btn-outline-success"
-                                >
-                                    <i class="bi bi-download me-1"></i>
-                                    CSV
-                                </a>
-                            </td>
-
+                            <th>Students marked</th>
+                            <th class="text-end">Action</th>
                         </tr>
+                    </thead>
 
-                    @empty
+                    <tbody>
 
-                        <tr>
-                            <td colspan="{{ $isAdmin ? 8 : 7 }}">
-                                <div class="report-empty">
-                                    <i class="bi bi-calendar-x"></i>
-                                    <strong>No attendance sessions found</strong>
-                                    Change your filters or select a different date range.
-                                </div>
-                            </td>
-                        </tr>
+                        @forelse($sessions as $session)
 
-                    @endforelse
+                            <tr>
 
-                </tbody>
+                                <td class="text-nowrap">
+                                    {{ $session->attendance_date->format('d M Y') }}
+                                </td>
 
-            </table>
+                                <td>
+                                    <div class="student-name">
+                                        {{ $session->subject?->name ?? '—' }}
+                                    </div>
+                                </td>
 
-        </div>
+                                <td>
+                                    {{ $session->classroom?->faculty?->name ?? '—' }}
+                                </td>
 
-        @if($sessions->hasPages())
-            <div class="report-card-body border-top">
-                {{ $sessions->withQueryString()->links() }}
+                                <td>
+                                    {{ $session->classroom?->semester ?? '—' }}
+                                </td>
+
+                                <td>
+                                    {{ $session->batch_year ?? 'Unassigned' }}
+                                </td>
+
+                                @if($isAdmin)
+                                    <td>
+                                        {{ $session->teacher?->name ?? '—' }}
+                                    </td>
+                                @endif
+
+                                <td class="number">
+                                    {{ $session->records->count() }}
+                                </td>
+
+                                <td class="text-end">
+
+                                    @if($session->records->isNotEmpty())
+                                        <a
+                                            href="{{ route($exportRoute, $session->id) }}"
+                                            class="btn btn-sm btn-outline-success"
+                                        >
+                                            <i class="bi bi-download me-1"></i>
+                                            CSV
+                                        </a>
+                                    @else
+                                        <span class="text-muted small">
+                                            No records
+                                        </span>
+                                    @endif
+
+                                </td>
+
+                            </tr>
+
+                        @empty
+
+                            <tr>
+                                <td colspan="{{ $isAdmin ? 8 : 7 }}">
+                                    <div class="report-empty">
+                                        <i class="bi bi-calendar-x"></i>
+                                        <strong>No attendance sessions found</strong>
+                                        Change your filters or select a different date range.
+                                    </div>
+                                </td>
+                            </tr>
+
+                        @endforelse
+
+                    </tbody>
+
+                </table>
+
             </div>
-        @endif
 
-    </section>
+            @if($sessions->hasPages())
+                <div class="report-card-body border-top">
+                    {{ $sessions->withQueryString()->links() }}
+                </div>
+            @endif
+
+        </section>
+
+    @else
+
+        {{-- Initial state before report generation --}}
+        <section class="report-card">
+            <div class="report-empty">
+                <i class="bi bi-clipboard-data"></i>
+
+                <strong>No report generated yet</strong>
+
+                Select your filters and click Generate report to view attendance records.
+            </div>
+        </section>
+
+    @endif
 
 </div>
 
 <script>
-(function () {
-    const form = document.getElementById('attendance-report-filter-form');
-    if (!form) return;
+    function refreshAttendanceFilters() {
+        const form = document.getElementById('attendance-report-filter-form');
 
-    const faculty = document.getElementById('filter-faculty');
-    const semester = document.getElementById('filter-semester');
-    const subject = document.getElementById('filter-subject');
+        if (!form) {
+            return;
+        }
 
-    if (faculty) {
-        faculty.addEventListener('change', function () {
-            if (semester) semester.value = '';
-            if (subject) subject.value = '';
-            form.requestSubmit();
-        });
+        // Remove any generate_report parameter.
+        // A dropdown refresh must never generate the report.
+        const generateField = form.querySelector('[name="generate_report"]');
+
+        if (generateField) {
+            generateField.remove();
+        }
+
+        // A previous subject may not belong to the newly selected
+        // faculty or semester, so clear it before refreshing.
+        const subjectSelect = document.getElementById('filter-subject');
+
+        if (subjectSelect) {
+            subjectSelect.value = '';
+        }
+
+        form.submit();
     }
 
-    if (semester) {
-        semester.addEventListener('change', function () {
-            if (subject) subject.value = '';
-            form.requestSubmit();
+    // Keep the To date minimum synchronized with the From date.
+    document.addEventListener('DOMContentLoaded', function () {
+        const fromInput = document.getElementById('filter-from');
+        const toInput = document.getElementById('filter-to');
+
+        if (!fromInput || !toInput) {
+            return;
+        }
+
+        fromInput.addEventListener('change', function () {
+            toInput.min = this.value || '';
+
+            if (toInput.value && this.value && toInput.value < this.value) {
+                toInput.value = this.value;
+            }
         });
-    }
-})();
+    });
 </script>
 
 @endsection

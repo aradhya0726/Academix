@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\HandlesNoticeFiles;
 use App\Models\ClassModel;
 use App\Models\Notice;
 use App\Models\User;
@@ -12,6 +13,8 @@ use Throwable;
 
 class AdminNoticeController extends Controller
 {
+    use HandlesNoticeFiles;
+
     /**
      * Display notices.
      */
@@ -37,7 +40,7 @@ class AdminNoticeController extends Controller
     }
 
     /**
-     * Show the create notice form.
+     * Show create notice form.
      */
     public function add()
     {
@@ -59,34 +62,28 @@ class AdminNoticeController extends Controller
         $uploadedFiles = [];
 
         try {
-            if ($request->hasFile('image')) {
-                $image = $request->file('image');
+            $fileData = $this->applyFiles($request);
 
-                $uploadedFiles[] = $data['image'] = $image->store(
-                    'notices/images',
-                    'public'
-                );
-            }
+            $uploadedFiles = array_filter([
+                $fileData['image'] ?? null,
+                $fileData['attachment'] ?? null,
+            ]);
 
-            if ($request->hasFile('attachment')) {
-                $file = $request->file('attachment');
+            unset(
+                $data['image'],
+                $data['attachment'],
+                $data['remove_image'],
+                $data['remove_attachment']
+            );
 
-                $uploadedFiles[] = $data['attachment'] = $file->store(
-                    'notices/files',
-                    'public'
-                );
-
-                $data['attachment_name'] = $file->getClientOriginalName();
-            }
+            $data = array_merge($data, $fileData);
 
             $data['user_id'] = auth()->id();
 
             Notice::create($data);
+
         } catch (Throwable $exception) {
-            // Remove uploaded files if notice creation fails.
-            foreach ($uploadedFiles as $path) {
-                Storage::disk('public')->delete($path);
-            }
+            $this->deletePrivateFiles($uploadedFiles);
 
             throw $exception;
         }
@@ -97,7 +94,7 @@ class AdminNoticeController extends Controller
     }
 
     /**
-     * Show the edit notice form.
+     * Show edit notice form.
      */
     public function edit($id)
     {
@@ -121,10 +118,7 @@ class AdminNoticeController extends Controller
     {
         $notice = Notice::findOrFail($id);
 
-        $data = $this->validated(
-            $request,
-            $notice
-        );
+        $data = $this->validated($request, $notice);
 
         $oldImage = $notice->image;
         $oldAttachment = $notice->attachment;
@@ -132,66 +126,41 @@ class AdminNoticeController extends Controller
         $newFiles = [];
 
         try {
-            // Remove image if requested.
-            if ($request->boolean('remove_image')) {
-                $data['image'] = null;
-            }
+            $fileData = $this->applyFiles($request, $notice);
 
-            // Upload replacement image.
-            if ($request->hasFile('image')) {
-                $image = $request->file('image');
+            $newFiles = array_filter([
+                isset($fileData['image']) && $fileData['image'] !== $oldImage
+                    ? $fileData['image']
+                    : null,
 
-                $newFiles[] = $data['image'] = $image->store(
-                    'notices/images',
-                    'public'
-                );
-            }
+                isset($fileData['attachment']) && $fileData['attachment'] !== $oldAttachment
+                    ? $fileData['attachment']
+                    : null,
+            ]);
 
-            // Remove attachment if requested.
-            if ($request->boolean('remove_attachment')) {
-                $data['attachment'] = null;
-                $data['attachment_name'] = null;
-            }
+            unset(
+                $data['image'],
+                $data['attachment'],
+                $data['remove_image'],
+                $data['remove_attachment']
+            );
 
-            // Upload replacement attachment.
-            if ($request->hasFile('attachment')) {
-                $file = $request->file('attachment');
+            $data = array_merge($data, $fileData);
 
-                $newFiles[] = $data['attachment'] = $file->store(
-                    'notices/files',
-                    'public'
-                );
-
-                $data['attachment_name'] = $file->getClientOriginalName();
-            }
-
-            // Save database changes first.
+            // Save database changes before deleting old files.
             $notice->update($data);
 
         } catch (Throwable $exception) {
-            // Keep old files intact if updating fails.
-            foreach ($newFiles as $path) {
-                Storage::disk('public')->delete($path);
-            }
+            $this->deletePrivateFiles($newFiles);
 
             throw $exception;
         }
 
-        // Delete old image only after successful update.
-        if (
-            $oldImage &&
-            $notice->image !== $oldImage
-        ) {
-            Storage::disk('public')->delete($oldImage);
-        }
-
-        // Delete old attachment only after successful update.
-        if (
-            $oldAttachment &&
-            $notice->attachment !== $oldAttachment
-        ) {
-            Storage::disk('public')->delete($oldAttachment);
-        }
+        // Remove replaced or deleted old files after successful update.
+        $this->deletePrivateFiles([
+            $notice->image !== $oldImage ? $oldImage : null,
+            $notice->attachment !== $oldAttachment ? $oldAttachment : null,
+        ]);
 
         return redirect()
             ->route('admin.notice.list')
@@ -210,13 +179,10 @@ class AdminNoticeController extends Controller
 
         $notice->delete();
 
-        if ($image) {
-            Storage::disk('public')->delete($image);
-        }
-
-        if ($attachment) {
-            Storage::disk('public')->delete($attachment);
-        }
+        $this->deletePrivateFiles([
+            $image,
+            $attachment,
+        ]);
 
         return redirect()
             ->route('admin.notice.list')
@@ -245,9 +211,9 @@ class AdminNoticeController extends Controller
 
             'link' => 'nullable|url|max:2048',
 
-            'image' => 'nullable|image|max:5120',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
 
-            'attachment' => 'nullable|file|max:10240',
+            'attachment' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx|max:10240',
 
             'remove_image' => 'nullable|boolean',
 
@@ -270,8 +236,7 @@ class AdminNoticeController extends Controller
             ->whereNotNull('enrolled_year')
             ->max('enrolled_year');
 
-        // When editing an existing notice, preserve its batch
-        // if the class currently has no enrolled students.
+        // Preserve the existing batch when editing if no students remain.
         if (
             !$batchYear &&
             $notice &&

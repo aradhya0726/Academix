@@ -18,7 +18,9 @@ class ProfileController extends Controller
 
     public function settings()
     {
-        return $this->noCache(view('profile.settings', ['user' => Auth::user()]));
+        return $this->noCache(
+            view('profile.settings', ['user' => Auth::user()])
+        );
     }
 
     public function updateProfile(Request $request)
@@ -26,12 +28,14 @@ class ProfileController extends Controller
         $user = Auth::user();
 
         $rules = [
-            'name'          => 'required|string|max:255',
-            'phone'         => [
+            'name' => 'required|string|max:255',
+
+            'phone' => [
                 'required',
                 'regex:/^(97|98)[0-9]{8}$/',
                 Rule::unique('users', 'phone_number')->ignore($user->id),
             ],
+
             'profile_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ];
 
@@ -49,31 +53,43 @@ class ProfileController extends Controller
             'phone.regex' => 'Enter a valid phone number (98XXXXXXXX or 97XXXXXXXX).',
         ]);
 
-        $user->name         = trim($request->name);
+        $user->name = trim($request->name);
         $user->phone_number = trim($request->phone);
 
         if ($user->role === 'admin') {
             $user->email = trim($request->email);
         }
 
+        // Upload profile image to public/uploads/profile.
         if ($request->hasFile('profile_image')) {
-            $old = $user->photo ? public_path('uploads/profile/' . basename($user->photo)) : null;
+            $file = $request->file('profile_image');
 
-            if ($old && file_exists($old)) {
-                @unlink($old);
+            $filename = time() . '_' . Str::uuid() . '.' .
+                $file->getClientOriginalExtension();
+
+            $directory = public_path('uploads/profile');
+
+            if (! is_dir($directory)) {
+                mkdir($directory, 0755, true);
             }
 
-            $file     = $request->file('profile_image');
-            $filename = time() . '_' . uniqid() . '.' . $file->extension();
-            $file->move(public_path('uploads/profile'), $filename);
+            $file->move($directory, $filename);
+
+            // Delete the old photo after the new photo is uploaded.
+            if (
+                $user->photo &&
+                file_exists($directory . '/' . basename($user->photo))
+            ) {
+                unlink($directory . '/' . basename($user->photo));
+            }
 
             $user->photo = $filename;
         }
 
         $user->save();
 
-        return redirect()->route('account.settings')
-            ->with('profile_success', 'Your profile has been updated.');
+        return redirect()->route('profile.show')
+            ->with('profile_success', 'Your profile has been updated successfully.');
     }
 
     public function updatePassword(Request $request)
@@ -82,17 +98,26 @@ class ProfileController extends Controller
 
         $request->validateWithBag('password', [
             'current_password' => ['required', 'current_password'],
-            'password'         => ['required', 'string', 'min:8', 'confirmed', 'different:current_password'],
+
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'confirmed',
+                'different:current_password',
+            ],
         ], [
             'current_password.current_password' => 'The current password you entered is incorrect.',
-            'password.different'                => 'The new password must be different from your current password.',
-            'password.confirmed'                => 'The new passwords do not match.',
+            'password.different' => 'The new password must be different from your current password.',
+            'password.confirmed' => 'The new passwords do not match.',
         ]);
 
-        // The User model casts "password" as hashed, so assign the plain value.
+        // The User model hashes the password automatically.
         $user->password = $request->password;
-        // Sign out "remember me" sessions on other devices.
+
+        // Sign out remembered sessions on other devices.
         $user->setRememberToken(Str::random(60));
+
         $user->save();
 
         $request->session()->regenerate();
@@ -105,7 +130,7 @@ class ProfileController extends Controller
     {
         return response($view)->withHeaders([
             'Cache-Control' => 'no-cache, no-store, max-age=0, must-revalidate',
-            'Pragma'        => 'no-cache',
+            'Pragma' => 'no-cache',
         ]);
     }
 }
